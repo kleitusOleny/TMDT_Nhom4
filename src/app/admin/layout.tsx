@@ -76,12 +76,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const isProviderOnly = currentUser?.role === "PROVIDER";
 
-  const hasVerified = useRef(false);
-
   // Xác thực quyền truy cập: Hỗ trợ cả ADMIN và PROVIDER
   useEffect(() => {
-    if (hasVerified.current) return;
-    hasVerified.current = true;
     let isCancelled = false;
     async function verifyRole() {
       try {
@@ -90,11 +86,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         const user = data.user as CurrentUser | undefined;
 
         if (!res.ok || !data.authenticated || !user || (user.role !== "ADMIN" && user.role !== "PROVIDER")) {
-          if (!isCancelled) {
-            setIsAuthorized(false);
-            setIsCheckingAuth(false);
-            router.replace("/login");
-          }
+          setIsAuthorized(false);
+          setIsCheckingAuth(false);
+          window.location.href = "/login";
           return;
         }
 
@@ -130,11 +124,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         }
       } catch (err) {
         console.error("Lỗi xác thực người dùng:", err);
-        if (!isCancelled) {
-          setIsAuthorized(false);
-          setIsCheckingAuth(false);
-          router.replace("/login");
-        }
+        setIsAuthorized(false);
+        setIsCheckingAuth(false);
+        window.location.href = "/login";
       }
     }
 
