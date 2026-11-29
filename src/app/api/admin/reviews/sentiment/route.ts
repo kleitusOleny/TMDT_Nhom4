@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
         await prisma.review.update({
           where: { id: parsedReviewId },
           data: {
-            aspectSentiments: predictions,
+            aspectSentiments: JSON.parse(JSON.stringify(predictions)),
           },
         });
       }

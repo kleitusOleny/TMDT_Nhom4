@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
         rating: parsedRating,
         comment: reviewComment,
         images: processedImages,
-        aspectSentiments: aspectSentiments || [],
+        aspectSentiments: aspectSentiments ? JSON.parse(JSON.stringify(aspectSentiments)) : [],
       },
     });
 
