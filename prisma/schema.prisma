@@ -306,7 +306,8 @@ model Review {
   id         Int      @id @default(autoincrement())
   rating     Int      @db.TinyInt
   comment    String?  @db.Text
-  images     Json?
+  images           Json?
+  aspectSentiments Json?
   
   customerId Int
   customer   User     @relation(fields: [customerId], references: [id])

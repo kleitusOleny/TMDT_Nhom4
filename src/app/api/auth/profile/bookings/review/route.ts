@@ -1,3 +1,4 @@
+import { analyzeReviewSentiment } from "@/src/lib/sentiment";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/src/lib/prisma";
 import { getServerSession } from "next-auth";
@@ -116,15 +117,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Tạo bản ghi Review
+    // 2. Phân loại cảm xúc bằng mô hình AI và tạo bản ghi Review
+    const reviewComment = comment?.trim() || "Dịch vụ rất tốt!";
+    let aspectSentiments: any = null;
+    try {
+      aspectSentiments = await analyzeReviewSentiment(reviewComment);
+    } catch (err) {
+      console.warn("Lỗi phân tích cảm xúc khi tạo đánh giá:", err);
+    }
+
     const newReview = await prisma.review.create({
       data: {
         bookingId: parsedBookingId,
         customerId: userId,
         serviceId: booking.serviceId,
         rating: parsedRating,
-        comment: comment?.trim() || "Dịch vụ rất tốt!",
+        comment: reviewComment,
         images: processedImages,
+        aspectSentiments: aspectSentiments || [],
       },
     });
 

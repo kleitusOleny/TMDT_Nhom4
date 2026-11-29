@@ -118,7 +118,7 @@ export async function GET(req: NextRequest) {
         },
         // Phân loại cảm xúc theo khía cạnh (Aspect-Based Sentiment Analysis)
         // Tạm thời để trống theo yêu cầu người dùng, cho phép tích hợp AI/Aspect model
-        aspectSentiments: [],
+        aspectSentiments: Array.isArray(r.aspectSentiments) ? (r.aspectSentiments as any) : [],
       };
     });
 

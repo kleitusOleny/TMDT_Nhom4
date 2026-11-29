@@ -95,7 +95,7 @@ export default function AdminReviewsPage() {
       const res = await fetch("/api/admin/reviews/sentiment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: selectedReview.comment }),
+        body: JSON.stringify({ text: selectedReview.comment, reviewId: selectedReview.id }),
       });
       const data = await res.json();
       if (data.success && Array.isArray(data.predictions) && data.predictions.length > 0) {
