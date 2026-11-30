@@ -524,7 +524,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </header>
 
-          <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">{children}</main>
+          <main
+            className={
+              pathname.startsWith("/admin/chat")
+                ? "flex-1 w-full p-0"
+                : "flex-1 w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8"
+            }
+          >
+            {children}
+          </main>
         </div>
       </div>
     </AdminContext.Provider>
