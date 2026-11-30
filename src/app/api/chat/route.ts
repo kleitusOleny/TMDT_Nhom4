@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/src/lib/prisma";
 import { Role } from "@/src/generated/prisma/client";
 import { getChatUser } from "@/src/lib/chat-auth";
+import { parseReportReason } from "@/src/lib/report-utils";
 
 export interface ChatContactOption {
   key: string;
@@ -96,11 +97,12 @@ export async function GET(req: NextRequest) {
       });
       for (const rep of reports) {
         if (rep.reporterId === user.id) continue;
+        const parsedReason = parseReportReason(rep.reason);
         availableContacts.push({
           key: `REPORT-${rep.id}-${rep.reporterId}`,
           type: "REPORT",
           title: rep.reporter.fullName || rep.reporter.email || `User #${rep.reporterId}`,
-          subtitle: `Khiếu nại #${rep.id} (${rep.status}) • ${rep.reason.slice(0, 45)}`,
+          subtitle: `Khiếu nại #${rep.id} (${rep.status}) • ${parsedReason.title}`,
           targetUserId: rep.reporterId,
           targetName: rep.reporter.fullName || "Người dùng",
           targetRole: rep.reporter.role,
@@ -124,11 +126,12 @@ export async function GET(req: NextRequest) {
         });
         if (primaryAdmin) {
           for (const rep of userReports) {
+            const parsedReason = parseReportReason(rep.reason);
             availableContacts.push({
               key: `REPORT-${rep.id}-${primaryAdmin.id}`,
               type: "REPORT",
               title: primaryAdmin.fullName || "Quản trị viên CleanMate",
-              subtitle: `Khiếu nại #${rep.id} (${rep.status}) • ${rep.reason.slice(0, 45)}`,
+              subtitle: `Khiếu nại #${rep.id} (${rep.status}) • ${parsedReason.title}`,
               targetUserId: primaryAdmin.id,
               targetName: primaryAdmin.fullName || "Admin",
               targetRole: "ADMIN",

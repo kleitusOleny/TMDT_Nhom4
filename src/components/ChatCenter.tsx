@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDateTimeVN } from "@/src/lib/date-utils";
+import { parseReportReason } from "@/src/lib/report-utils";
 import {
   AlertTriangle,
   CalendarCheck,
@@ -583,32 +584,65 @@ export default function ChatCenter({
                 </div>
               )}
 
-              {activeConvMeta?.report && (
-                <div className="mx-auto max-w-md w-full bg-white border border-rose-200 rounded-2xl p-4 shadow-xs text-xs space-y-2 mb-3">
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                    <div className="flex items-center gap-1.5 font-bold text-rose-700">
-                      <AlertTriangle className="w-4 h-4" />
-                      <span>Đơn khiếu nại #{activeConvMeta.report.id}</span>
+              {activeConvMeta?.report && (() => {
+                const parsed = parseReportReason(activeConvMeta.report.reason);
+                return (
+                  <div className="mx-auto max-w-md w-full bg-white border border-rose-200 rounded-2xl p-4 shadow-xs text-xs space-y-2 mb-3">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                      <div className="flex items-center gap-1.5 font-bold text-rose-700">
+                        <AlertTriangle className="w-4 h-4" />
+                        <span>Đơn khiếu nại #{activeConvMeta.report.id}</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">
+                        {activeConvMeta.report.status}
+                      </span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">
-                      {activeConvMeta.report.status}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-600">
-                    Người gửi: <strong className="text-slate-800">{activeConvMeta.report.reporterName}</strong> • Loại:{" "}
-                    <strong>{activeConvMeta.report.type}</strong> •{" "}
-                    {formatDateTimeVN(activeConvMeta.report.createdAt)}
-                  </div>
-                  <div className="text-xs text-slate-800 bg-rose-50/50 p-2.5 rounded-xl border border-rose-100">
-                    {activeConvMeta.report.reason}
-                  </div>
-                  {activeConvMeta.report.adminNote && (
+                    <div className="font-bold text-slate-900">
+                      {parsed.title}
+                    </div>
                     <div className="text-[11px] text-slate-600">
-                      Ghi chú Admin: <strong>{activeConvMeta.report.adminNote}</strong>
+                      Người gửi: <strong className="text-slate-800">{activeConvMeta.report.reporterName}</strong>
+                      {parsed.bookingCode && (
+                        <> • Đơn: <strong className="font-mono text-blue-700">#{parsed.bookingCode}</strong></>
+                      )}
+                      {parsed.targetName && (
+                        <> • Đối tượng: <strong className="text-slate-800">{parsed.targetName}</strong></>
+                      )}
+                      {" "}• {formatDateTimeVN(activeConvMeta.report.createdAt)}
                     </div>
-                  )}
-                </div>
-              )}
+                    {parsed.details && (
+                      <div className="text-xs text-slate-800 bg-rose-50/50 p-2.5 rounded-xl border border-rose-100 whitespace-pre-wrap">
+                        {parsed.details}
+                      </div>
+                    )}
+                    {parsed.images && parsed.images.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {parsed.images.map((imgUrl, idx) => (
+                          <a
+                            key={idx}
+                            href={imgUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block w-14 h-14 rounded-lg overflow-hidden border border-slate-200"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={imgUrl}
+                              alt={`Minh chứng ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {activeConvMeta.report.adminNote && (
+                      <div className="text-[11px] text-slate-600">
+                        Ghi chú Admin: <strong>{activeConvMeta.report.adminNote}</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {loadingMessages ? (
                 <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-400">
