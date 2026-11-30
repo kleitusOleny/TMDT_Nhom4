@@ -367,7 +367,7 @@ function AdminServicesContent() {
                 </td>
                 <td className="px-6 py-4">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
                       srv.status === "APPROVED"
                         ? "bg-emerald-50 text-emerald-700"
                         : srv.status === "PENDING"
@@ -382,12 +382,12 @@ function AdminServicesContent() {
                       : "Tạm ẩn"}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-right">
-                  <div className="flex items-center justify-end gap-1.5">
+                <td className="px-6 py-4 text-right whitespace-nowrap">
+                  <div className="flex items-center justify-end gap-1.5 shrink-0">
                     {viewMode === "ADMIN" && srv.status === "PENDING" && (
                       <button
                         onClick={() => handleUpdateStatus(srv.id, "APPROVED")}
-                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition"
+                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer"
                       >
                         Duyệt
                       </button>

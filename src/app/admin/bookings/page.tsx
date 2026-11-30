@@ -517,7 +517,7 @@ export default function AdminBookingsPage() {
                   </td>
                   <td className="px-6 py-4">
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
                         booking.status === "COMPLETED"
                           ? "bg-emerald-50 text-emerald-700"
                           : booking.status === "IN_PROGRESS"
@@ -546,12 +546,12 @@ export default function AdminBookingsPage() {
                         : "Đã hủy"}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
+                  <td className="px-6 py-4 text-right whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-1.5 shrink-0">
                       <button
                         onClick={() => setViewingBooking(booking)}
                         title="Xem chi tiết đơn hàng & hình ảnh nghiệm thu"
-                        className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg transition cursor-pointer"
+                        className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg transition cursor-pointer shrink-0"
                       >
                         <Eye className="w-3.5 h-3.5" />
                       </button>
@@ -561,7 +561,7 @@ export default function AdminBookingsPage() {
                         <button
                           onClick={() => handleOpenAssignModal(booking)}
                           title="Phân công nhân viên dọn dẹp"
-                          className="p-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-lg transition cursor-pointer"
+                          className="p-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-lg transition cursor-pointer shrink-0"
                         >
                           <UserCheck className="w-3.5 h-3.5" />
                         </button>
@@ -570,7 +570,7 @@ export default function AdminBookingsPage() {
                       {canDispatchEmployees && booking.status === "PENDING" && (
                         <button
                           onClick={() => handleOpenAssignModal(booking)}
-                          className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                          className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer"
                         >
                           Nhận & Giao
                         </button>
@@ -578,7 +578,7 @@ export default function AdminBookingsPage() {
                       {booking.status === "CONFIRMED" && (
                         <button
                           onClick={() => handleUpdateStatus(booking.id, "IN_PROGRESS")}
-                          className="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                          className="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer"
                         >
                           Bắt đầu
                         </button>
@@ -586,7 +586,7 @@ export default function AdminBookingsPage() {
                       {booking.status === "IN_PROGRESS" && (
                         <button
                           onClick={() => handleUpdateStatus(booking.id, "COMPLETED")}
-                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer"
                         >
                           Nghiệm thu
                         </button>
@@ -595,7 +595,7 @@ export default function AdminBookingsPage() {
                         <button
                           onClick={() => handleDeleteBooking(booking.id)}
                           title="Hủy đơn"
-                          className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer"
+                          className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition cursor-pointer shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

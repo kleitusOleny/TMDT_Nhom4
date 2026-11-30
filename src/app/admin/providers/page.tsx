@@ -297,9 +297,9 @@ export default function AdminProvidersPage() {
                 <td className="px-6 py-4 text-amber-500 font-semibold">
                   ★ {shop.rating.toFixed(1)} ({shop.totalReviews} đánh giá)
                 </td>
-                <td className="px-6 py-4">
+                <td className="px-6 py-4 whitespace-nowrap">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
                       shop.approvalStatus === "APPROVED"
                         ? "bg-emerald-50 text-emerald-700"
                         : shop.approvalStatus === "PENDING"
@@ -314,8 +314,8 @@ export default function AdminProvidersPage() {
                       : "Bị từ chối"}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-right">
-                  <div className="flex items-center justify-end gap-1.5">
+                <td className="px-6 py-4 text-right whitespace-nowrap">
+                  <div className="flex items-center justify-end gap-1.5 shrink-0">
                     {/* Chuyển sang trang Dịch vụ và lọc theo Shop này */}
                     <button
                       onClick={() => router.push(`/admin/services?sellerId=${shop.id}`)}
