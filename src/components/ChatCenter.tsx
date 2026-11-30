@@ -125,8 +125,38 @@ export default function ChatCenter({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [startingKey, setStartingKey] = useState<string | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useState<number>(360);
+  const [isResizing, setIsResizing] = useState(false);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const handleStartResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sidebarWidth;
+    setIsResizing(true);
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
+
+    const handlePointerMove = (moveEvt: PointerEvent) => {
+      const containerWidth = containerRef.current?.clientWidth || 1200;
+      const maxWidth = Math.max(360, Math.min(640, Math.floor(containerWidth * 0.65)));
+      const nextWidth = Math.min(maxWidth, Math.max(240, startWidth + (moveEvt.clientX - startX)));
+      setSidebarWidth(nextWidth);
+    };
+
+    const handlePointerUp = () => {
+      setIsResizing(false);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+  };
 
   const fetchList = useCallback(async (silent = false) => {
     try {
@@ -291,10 +321,12 @@ export default function ChatCenter({
 
   return (
     <div
-      className={`bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 ${className}`}
+      ref={containerRef}
+      style={{ "--chat-sidebar-w": `${sidebarWidth}px` } as React.CSSProperties}
+      className={`bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col lg:flex-row ${className}`}
     >
       {/* CỘT TRÁI: DANH SÁCH HỘI THOẠI & LIÊN HỆ HỢP LỆ */}
-      <div className="lg:col-span-4 border-r border-slate-200 flex flex-col min-h-0 h-full bg-slate-50/40 overflow-hidden">
+      <div className="w-full lg:w-[var(--chat-sidebar-w)] lg:shrink-0 border-b lg:border-b-0 flex flex-col min-h-0 max-h-72 lg:max-h-none lg:h-full bg-slate-50/40 overflow-hidden">
         <div className="p-4 border-b border-slate-200 bg-white space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -420,8 +452,28 @@ export default function ChatCenter({
         </div>
       </div>
 
+      {/* THANH KÉO ĐIỀU CHỈNH ĐỘ RỘNG GIỮA 2 CỘT */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Kéo để thay đổi độ rộng danh sách tin nhắn"
+        onPointerDown={handleStartResize}
+        className={`hidden lg:flex w-1.5 shrink-0 cursor-col-resize items-center justify-center transition-colors select-none group ${
+          isResizing
+            ? "bg-blue-500"
+            : "bg-slate-200 hover:bg-blue-400"
+        }`}
+        title="Kéo sang trái/phải để thay đổi kích thước"
+      >
+        <div
+          className={`w-0.5 h-10 rounded-full transition-colors ${
+            isResizing ? "bg-white" : "bg-slate-400 group-hover:bg-white"
+          }`}
+        />
+      </div>
+
       {/* CỘT PHẢI: KHUNG TIN NHẮN */}
-      <div className="lg:col-span-8 flex flex-col min-h-0 h-full bg-white overflow-hidden">
+      <div className="flex-1 min-w-0 flex flex-col min-h-0 h-full bg-white overflow-hidden">
         {!activeConvId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-slate-400 space-y-3">
             <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
