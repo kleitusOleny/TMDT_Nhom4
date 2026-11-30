@@ -39,7 +39,18 @@ export async function GET(
             id: true,
             bookingCode: true,
             status: true,
-            service: { select: { title: true } },
+            scheduledDate: true,
+            totalPrice: true,
+            address: true,
+            note: true,
+            service: {
+              select: {
+                title: true,
+                shop: { select: { name: true } },
+              },
+            },
+            customer: { select: { fullName: true } },
+            cleaner: { select: { fullName: true } },
           },
         },
         report: {
@@ -48,6 +59,9 @@ export async function GET(
             type: true,
             status: true,
             reason: true,
+            adminNote: true,
+            createdAt: true,
+            reporter: { select: { fullName: true } },
           },
         },
         messages: {
@@ -92,7 +106,14 @@ export async function GET(
               id: conversation.booking.id,
               bookingCode: conversation.booking.bookingCode,
               status: conversation.booking.status,
+              scheduledDate: conversation.booking.scheduledDate.toISOString(),
+              totalPrice: Number(conversation.booking.totalPrice),
+              address: conversation.booking.address,
+              note: conversation.booking.note,
               serviceTitle: conversation.booking.service.title,
+              shopName: conversation.booking.service.shop.name,
+              customerName: conversation.booking.customer.fullName || "Khách hàng",
+              cleanerName: conversation.booking.cleaner?.fullName || null,
             }
           : null,
         report: conversation.report
@@ -101,6 +122,9 @@ export async function GET(
               type: conversation.report.type,
               status: conversation.report.status,
               reason: conversation.report.reason,
+              adminNote: conversation.report.adminNote,
+              createdAt: conversation.report.createdAt.toISOString(),
+              reporterName: conversation.report.reporter.fullName || "Người dùng",
             }
           : null,
         peer: peer

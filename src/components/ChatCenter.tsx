@@ -94,6 +94,28 @@ export default function ChatCenter({
   const [activeConvMeta, setActiveConvMeta] = useState<{
     contextLabel: string | null;
     peer: PeerInfo | null;
+    booking: {
+      id: number;
+      bookingCode: string;
+      status: string;
+      scheduledDate: string;
+      totalPrice: number;
+      address: string;
+      note: string | null;
+      serviceTitle: string;
+      shopName: string;
+      customerName: string;
+      cleanerName: string | null;
+    } | null;
+    report: {
+      id: number;
+      type: string;
+      status: string;
+      reason: string;
+      adminNote: string | null;
+      createdAt: string;
+      reporterName: string;
+    } | null;
   } | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -130,6 +152,8 @@ export default function ChatCenter({
         setActiveConvMeta({
           contextLabel: json.conversation?.contextLabel || null,
           peer: json.conversation?.peer || null,
+          booking: json.conversation?.booking || null,
+          report: json.conversation?.report || null,
         });
         setMessages(json.messages || []);
       }
@@ -220,25 +244,48 @@ export default function ChatCenter({
     }
   };
 
-  const filteredConversations = useMemo(() => {
+  const unifiedItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter(
-      (c) =>
-        (c.peer?.fullName || "").toLowerCase().includes(q) ||
-        (c.contextLabel || "").toLowerCase().includes(q) ||
-        (c.lastMessage?.content || "").toLowerCase().includes(q)
-    );
-  }, [conversations, searchQuery]);
 
-  const filteredContacts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return availableContacts;
-    return availableContacts.filter(
-      (c) =>
-        c.title.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)
-    );
-  }, [availableContacts, searchQuery]);
+    const items: Array<
+      | { kind: "conv"; conv: ConversationSummary }
+      | { kind: "contact"; contact: AvailableContact }
+    > = conversations.map((conv) => ({ kind: "conv", conv }));
+
+    for (const contact of availableContacts) {
+      const alreadyExists = conversations.some((conv) => {
+        if (contact.type === "BOOKING" && contact.bookingId) {
+          return conv.bookingId === contact.bookingId;
+        }
+        if (contact.type === "REPORT" && contact.reportId) {
+          return conv.reportId === contact.reportId && conv.peer?.id === contact.targetUserId;
+        }
+        if (contact.type === "PROVIDER_CLEANER") {
+          return !conv.bookingId && !conv.reportId && conv.peer?.id === contact.targetUserId;
+        }
+        return false;
+      });
+      if (!alreadyExists) {
+        items.push({ kind: "contact", contact });
+      }
+    }
+
+    if (!q) return items;
+    return items.filter((item) => {
+      if (item.kind === "conv") {
+        const c = item.conv;
+        return (
+          (c.peer?.fullName || "").toLowerCase().includes(q) ||
+          (c.contextLabel || "").toLowerCase().includes(q) ||
+          (c.lastMessage?.content || "").toLowerCase().includes(q)
+        );
+      }
+      return (
+        item.contact.title.toLowerCase().includes(q) ||
+        item.contact.subtitle.toLowerCase().includes(q)
+      );
+    });
+  }, [conversations, availableContacts, searchQuery]);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px] max-h-[78vh]">
@@ -248,7 +295,7 @@ export default function ChatCenter({
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-blue-600" />
-              <span>Hội thoại ({conversations.length})</span>
+              <span>Tin nhắn ({unifiedItems.length})</span>
             </h2>
           </div>
           <div className="relative">
@@ -269,116 +316,102 @@ export default function ChatCenter({
               <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
               <span>Đang tải...</span>
             </div>
+          ) : unifiedItems.length === 0 ? (
+            <div className="p-6 text-center text-xs text-slate-400">
+              Chưa có cuộc trò chuyện nào (cần có đơn hàng, đơn khiếu nại, hoặc nhân sự cùng công ty).
+            </div>
           ) : (
-            <>
-              {filteredConversations.length > 0 && (
-                <div>
-                  <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100/70">
-                    Đang trò chuyện
-                  </div>
-                  {filteredConversations.map((conv) => {
-                    const roleUi =
-                      ROLE_BADGE[conv.peer?.role || "CUSTOMER"] || ROLE_BADGE.CUSTOMER;
-                    const isActive = activeConvId === conv.id;
-                    return (
-                      <button
-                        key={conv.id}
-                        type="button"
-                        onClick={() => setActiveConvId(conv.id)}
-                        className={`w-full text-left p-3.5 transition flex items-start gap-3 cursor-pointer ${
-                          isActive
-                            ? "bg-blue-50/90 border-l-4 border-blue-600"
-                            : "hover:bg-white"
-                        }`}
-                      >
-                        <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                          {(conv.peer?.fullName || "U").charAt(0).toUpperCase()}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="text-xs font-bold text-slate-900 truncate">
-                              {conv.peer?.fullName || "Người dùng"}
-                            </span>
-                            {conv.unreadCount > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold shrink-0">
-                                {conv.unreadCount}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span
-                              className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${roleUi.cls}`}
-                            >
-                              {roleUi.label}
-                            </span>
-                            {conv.contextLabel && (
-                              <span className="text-[10px] text-slate-500 truncate">
-                                {conv.contextLabel}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate mt-1">
-                            {conv.lastMessage
-                              ? conv.lastMessage.content
-                              : "Chưa có tin nhắn"}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+            unifiedItems.map((item) => {
+              if (item.kind === "conv") {
+                const conv = item.conv;
+                const roleUi =
+                  ROLE_BADGE[conv.peer?.role || "CUSTOMER"] || ROLE_BADGE.CUSTOMER;
+                const isActive = activeConvId === conv.id;
+                return (
+                  <button
+                    key={`conv-${conv.id}`}
+                    type="button"
+                    onClick={() => setActiveConvId(conv.id)}
+                    className={`w-full text-left p-3.5 transition flex items-start gap-3 cursor-pointer ${
+                      isActive
+                        ? "bg-blue-50/90 border-l-4 border-blue-600"
+                        : "hover:bg-white"
+                    }`}
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      {(conv.peer?.fullName || "U").charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold text-slate-900 truncate">
+                          {conv.peer?.fullName || "Người dùng"}
+                        </span>
+                        {conv.unreadCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold shrink-0">
+                            {conv.unreadCount}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[9px] font-bold border whitespace-nowrap ${roleUi.cls}`}
+                        >
+                          {roleUi.label}
+                        </span>
+                        {conv.contextLabel && (
+                          <span className="text-[10px] text-slate-500 truncate">
+                            {conv.contextLabel}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate mt-1">
+                        {conv.lastMessage
+                          ? conv.lastMessage.content
+                          : "Nhấn để bắt đầu nhắn tin"}
+                      </div>
+                    </div>
+                  </button>
+                );
+              }
 
-              <div>
-                <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100/70">
-                  Liên hệ khả dụng ({filteredContacts.length})
-                </div>
-                {filteredContacts.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-400">
-                    Chưa có liên hệ khả dụng (cần có đơn hàng, đơn khiếu nại, hoặc nhân sự cùng công ty).
+              const contact = item.contact;
+              const roleUi =
+                ROLE_BADGE[contact.targetRole] || ROLE_BADGE.CUSTOMER;
+              return (
+                <button
+                  key={contact.key}
+                  type="button"
+                  disabled={startingKey === contact.key}
+                  onClick={() => handleStartContactChat(contact)}
+                  className="w-full text-left p-3.5 hover:bg-white transition flex items-start gap-3 cursor-pointer disabled:opacity-50"
+                >
+                  <div className="w-9 h-9 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                    {contact.type === "REPORT" ? (
+                      <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    ) : contact.type === "BOOKING" ? (
+                      <CalendarCheck className="w-4 h-4 text-blue-600" />
+                    ) : (
+                      <Users className="w-4 h-4 text-teal-600" />
+                    )}
                   </div>
-                ) : (
-                  filteredContacts.map((contact) => {
-                    const roleUi =
-                      ROLE_BADGE[contact.targetRole] || ROLE_BADGE.CUSTOMER;
-                    return (
-                      <button
-                        key={contact.key}
-                        type="button"
-                        disabled={startingKey === contact.key}
-                        onClick={() => handleStartContactChat(contact)}
-                        className="w-full text-left p-3.5 hover:bg-white transition flex items-start gap-2.5 cursor-pointer disabled:opacity-50"
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-slate-900 truncate">
+                        {contact.title}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded text-[9px] font-bold border whitespace-nowrap ${roleUi.cls}`}
                       >
-                        <div className="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 mt-0.5">
-                          {contact.type === "REPORT" ? (
-                            <AlertTriangle className="w-4 h-4 text-rose-600" />
-                          ) : contact.type === "BOOKING" ? (
-                            <CalendarCheck className="w-4 h-4 text-blue-600" />
-                          ) : (
-                            <Users className="w-4 h-4 text-teal-600" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-slate-800 truncate">
-                              {contact.title}
-                            </span>
-                            <span
-                              className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${roleUi.cls}`}
-                            >
-                              {roleUi.label}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                            {contact.subtitle}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </>
+                        {roleUi.label}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {contact.subtitle}
+                    </div>
+                  </div>
+                </button>
+              );
+            })
           )}
         </div>
       </div>
@@ -447,6 +480,80 @@ export default function ChatCenter({
 
             {/* DANH SÁCH TIN NHẮN */}
             <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-slate-50/40">
+              {/* THÔNG TIN ĐƠN HÀNG HOẶC KHIẾU NẠI HIỂN THỊ GIỮA KHUNG CHAT */}
+              {activeConvMeta?.booking && (
+                <div className="mx-auto max-w-md w-full bg-white border border-blue-200 rounded-2xl p-4 shadow-xs text-xs space-y-2 mb-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <div className="flex items-center gap-1.5 font-bold text-blue-700">
+                      <CalendarCheck className="w-4 h-4" />
+                      <span>Đơn hàng #{activeConvMeta.booking.bookingCode}</span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">
+                      {activeConvMeta.booking.status}
+                    </span>
+                  </div>
+                  <div className="font-bold text-slate-900">
+                    {activeConvMeta.booking.serviceTitle}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-600">
+                    <div>
+                      Lịch hẹn:{" "}
+                      <strong className="text-slate-800">
+                        {formatDateTimeVN(activeConvMeta.booking.scheduledDate)}
+                      </strong>
+                    </div>
+                    <div>
+                      Tổng tiền:{" "}
+                      <strong className="text-emerald-700">
+                        {activeConvMeta.booking.totalPrice.toLocaleString("vi-VN")}đ
+                      </strong>
+                    </div>
+                    <div>
+                      Đơn vị: <strong>{activeConvMeta.booking.shopName}</strong>
+                    </div>
+                    <div>
+                      Nhân viên:{" "}
+                      <strong>{activeConvMeta.booking.cleanerName || "Chưa gán"}</strong>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Địa chỉ: <span className="text-slate-700">{activeConvMeta.booking.address}</span>
+                  </div>
+                  {activeConvMeta.booking.note && (
+                    <div className="text-[11px] text-slate-500 italic bg-slate-50 p-2 rounded-lg">
+                      Ghi chú: {activeConvMeta.booking.note}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeConvMeta?.report && (
+                <div className="mx-auto max-w-md w-full bg-white border border-rose-200 rounded-2xl p-4 shadow-xs text-xs space-y-2 mb-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <div className="flex items-center gap-1.5 font-bold text-rose-700">
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>Đơn khiếu nại #{activeConvMeta.report.id}</span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">
+                      {activeConvMeta.report.status}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    Người gửi: <strong className="text-slate-800">{activeConvMeta.report.reporterName}</strong> • Loại:{" "}
+                    <strong>{activeConvMeta.report.type}</strong> •{" "}
+                    {formatDateTimeVN(activeConvMeta.report.createdAt)}
+                  </div>
+                  <div className="text-xs text-slate-800 bg-rose-50/50 p-2.5 rounded-xl border border-rose-100">
+                    {activeConvMeta.report.reason}
+                  </div>
+                  {activeConvMeta.report.adminNote && (
+                    <div className="text-[11px] text-slate-600">
+                      Ghi chú Admin: <strong>{activeConvMeta.report.adminNote}</strong>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {loadingMessages ? (
                 <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-400">
                   <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
