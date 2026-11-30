@@ -116,16 +116,28 @@ function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export async function sendProviderAccountEmail({
+interface SendCredentialOptions {
+  toEmail: string;
+  companyName: string;
+  fullName: string;
+  password: string;
+  subject: string;
+  portalLabel: string;
+  introHtml: string;
+  ctaLabel: string;
+}
+
+async function sendCredentialEmail({
   toEmail,
   companyName,
   fullName,
   password,
-}: SendProviderAccountOptions): Promise<boolean> {
+  subject,
+  portalLabel,
+  introHtml,
+  ctaLabel,
+}: SendCredentialOptions): Promise<boolean> {
   const loginUrl = `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/login`;
-  const subject = `[CleanMate] Cấp tài khoản Đối tác Doanh nghiệp: ${companyName}`;
-
-  const safeCompany = escapeHtml(companyName);
   const safeName = escapeHtml(fullName);
   const safeEmail = escapeHtml(toEmail);
   const safePassword = escapeHtml(password);
@@ -157,14 +169,12 @@ export async function sendProviderAccountEmail({
     <body>
       <div class="card">
         <div class="header">
-          <div class="logo-text">✨ CleanMate Partner</div>
-          <p style="margin: 6px 0 0; opacity: 0.9; font-size: 13px;">Hệ thống Quản trị Đối tác & Doanh nghiệp</p>
+          <div class="logo-text">✨ CleanMate</div>
+          <p style="margin: 6px 0 0; opacity: 0.9; font-size: 13px;">${escapeHtml(portalLabel)}</p>
         </div>
         <div class="content">
           <div class="greeting">Xin chào <strong>${safeName}</strong>,</div>
-          <div class="desc">
-            Quản trị viên <strong>CleanMate</strong> đã khởi tạo hồ sơ doanh nghiệp <strong>${safeCompany}</strong> và cấp tài khoản truy cập Kênh Người Bán cho đơn vị của bạn.
-          </div>
+          <div class="desc">${introHtml}</div>
           <div class="cred-box">
             <div class="cred-row">
               <span class="cred-label">Tài khoản đăng nhập (Email)</span>
@@ -176,7 +186,7 @@ export async function sendProviderAccountEmail({
             </div>
           </div>
           <div class="btn-wrap">
-            <a href="${loginUrl}" class="btn">Đăng nhập Kênh Doanh Nghiệp</a>
+            <a href="${loginUrl}" class="btn">${escapeHtml(ctaLabel)}</a>
           </div>
           <p class="warning">
             ⚠️ <strong>Khuyến nghị bảo mật:</strong> Vui lòng đăng nhập và đổi mật khẩu ngay tại mục <em>Thông tin cá nhân</em> sau lần truy cập đầu tiên. Không chia sẻ thông tin đăng nhập này cho người không có thẩm quyền.
@@ -190,7 +200,7 @@ export async function sendProviderAccountEmail({
     </html>
   `;
 
-  console.log(`[CleanMate Provider Account] Đang gửi thông tin tài khoản doanh nghiệp "${companyName}" tới ${toEmail}`);
+  console.log(`[CleanMate Account Mailer] Đang gửi thông tin tài khoản ("${companyName}") tới ${toEmail}`);
 
   const senderEmail = process.env.EMAIL_USER || process.env.GMAIL_USER;
   const senderPass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
@@ -202,14 +212,51 @@ export async function sendProviderAccountEmail({
 
   try {
     await transporter.sendMail({
-      from: `"CleanMate Partner Support" <${senderEmail}>`,
+      from: `"CleanMate Support" <${senderEmail}>`,
       to: toEmail,
       subject,
       html: htmlContent,
     });
     return true;
   } catch (err) {
-    console.error("[CleanMate Mailer] Lỗi gửi email cấp tài khoản doanh nghiệp:", err);
+    console.error("[CleanMate Mailer] Lỗi gửi email cấp tài khoản:", err);
     return false;
   }
+}
+
+export async function sendProviderAccountEmail({
+  toEmail,
+  companyName,
+  fullName,
+  password,
+}: SendProviderAccountOptions): Promise<boolean> {
+  return sendCredentialEmail({
+    toEmail,
+    companyName,
+    fullName,
+    password,
+    subject: `[CleanMate] Cấp tài khoản Đối tác Doanh nghiệp: ${companyName}`,
+    portalLabel: "Hệ thống Quản trị Đối tác & Doanh nghiệp",
+    introHtml: `Quản trị viên <strong>CleanMate</strong> đã khởi tạo hồ sơ doanh nghiệp <strong>${escapeHtml(companyName)}</strong> và cấp tài khoản truy cập Kênh Người Bán cho đơn vị của bạn.`,
+    ctaLabel: "Đăng nhập Kênh Doanh Nghiệp",
+  });
+}
+
+export async function sendEmployeeAccountEmail({
+  toEmail,
+  companyName,
+  fullName,
+  password,
+  roleLabel = "Nhân viên",
+}: SendProviderAccountOptions & { roleLabel?: string }): Promise<boolean> {
+  return sendCredentialEmail({
+    toEmail,
+    companyName,
+    fullName,
+    password,
+    subject: `[CleanMate] Tài khoản ${roleLabel} tại ${companyName}`,
+    portalLabel: "Cổng Nhân Viên Thực Thi Dịch Vụ",
+    introHtml: `Đơn vị <strong>${escapeHtml(companyName)}</strong> đã tạo tài khoản <strong>${escapeHtml(roleLabel)}</strong> cho bạn trên hệ thống <strong>CleanMate</strong>.`,
+    ctaLabel: "Đăng nhập Cổng Nhân Viên",
+  });
 }

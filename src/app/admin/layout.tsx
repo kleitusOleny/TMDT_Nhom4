@@ -22,6 +22,7 @@ import {
   MessageSquare,
   AlertTriangle,
   TicketPercent,
+  UserCheck,
 } from "lucide-react";
 
 interface CurrentUser {
@@ -202,6 +203,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
     if (pathname.startsWith("/admin/users")) return "Phân quyền Tài khoản & Người dùng (RBAC)";
     if (pathname.startsWith("/admin/providers")) return "Quản lý Nhà cung cấp & Đối tác dịch vụ";
+    if (pathname.startsWith("/admin/employees")) {
+      return isProviderOnly || viewMode === "SELLER"
+        ? "Quản lý Nhân viên Công ty"
+        : "Quản lý Nhân sự Công ty";
+    }
     if (pathname.startsWith("/admin/services")) {
       return viewMode === "ADMIN" ? "Quản trị Danh mục Dịch vụ" : "Dịch vụ của Shop";
     }
@@ -244,6 +250,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       icon: Building2,
       adminOnly: true,
       isActive: pathname.startsWith("/admin/providers"),
+    },
+    {
+      label: isProviderOnly || viewMode === "SELLER" ? "Nhân viên công ty" : "Quản lý Nhân viên",
+      href: "/admin/employees",
+      icon: UserCheck,
+      adminOnly: false,
+      isActive: pathname.startsWith("/admin/employees"),
     },
     {
       label: isProviderOnly || viewMode === "SELLER" ? "Dịch vụ của tôi" : "Quản lý Dịch vụ",
