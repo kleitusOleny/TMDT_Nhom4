@@ -95,7 +95,9 @@ interface Stats {
 export default function CleanerPortalPage() {
   const router = useRouter();
 
-  const [activeSidebar, setActiveSidebar] = useState<"list" | "progress" | "history" | "schedule">("list");
+  const [activeSidebar, setActiveSidebar] = useState<
+    "overview" | "list" | "progress" | "schedule" | "revenue" | "support"
+  >("list");
   
   const [currentTab, setCurrentTab] = useState<"NEW" | "ACCEPTED" | "IN_PROGRESS" | "COMPLETED">("NEW");
   const [todayOnly, setTodayOnly] = useState(false);
@@ -484,9 +486,13 @@ export default function CleanerPortalPage() {
             <Link href="/dichvu" className="text-blue-600">
               Dịch vụ cung cấp
             </Link>
-            <Link href="/profile?tab=support" className="hover:text-blue-600 transition">
+            <button
+              type="button"
+              onClick={() => setActiveSidebar("support")}
+              className="hover:text-blue-600 transition cursor-pointer"
+            >
               Trung tâm hỗ trợ
-            </Link>
+            </button>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -553,13 +559,18 @@ export default function CleanerPortalPage() {
                 Chỉ tiếp nhận đơn hàng của công ty
               </div>
             </div>
-            <Link
-              href="/profile"
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
+            <button
+              type="button"
+              onClick={() => setActiveSidebar("overview")}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeSidebar === "overview"
+                  ? "bg-blue-50 text-blue-700"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              }`}
             >
-              <LayoutDashboard className="w-4 h-4 text-slate-400" />
+              <LayoutDashboard className="w-4 h-4 text-blue-600" />
               <span>Tổng quan</span>
-            </Link>
+            </button>
 
             <button
               type="button"
@@ -637,17 +648,16 @@ export default function CleanerPortalPage() {
             <button
               type="button"
               onClick={() => {
-                setActiveSidebar("list");
-                setCurrentTab("COMPLETED");
+                setActiveSidebar("revenue");
               }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                activeSidebar === "list" && currentTab === "COMPLETED"
-                  ? "bg-blue-50 text-blue-700 font-bold"
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeSidebar === "revenue"
+                  ? "bg-blue-50 text-blue-700"
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
               <div className="flex items-center gap-3">
-                <TrendingUp className="w-4 h-4 text-slate-400" />
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
                 <span>Báo cáo doanh thu</span>
               </div>
               {countCompleted > 0 && (
@@ -657,13 +667,18 @@ export default function CleanerPortalPage() {
               )}
             </button>
 
-            <Link
-              href="/profile?tab=support"
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
+            <button
+              type="button"
+              onClick={() => setActiveSidebar("support")}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeSidebar === "support"
+                  ? "bg-blue-50 text-blue-700"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              }`}
             >
               <HelpCircle className="w-4 h-4 text-slate-400" />
               <span>Hỗ trợ & khiếu nại</span>
-            </Link>
+            </button>
 
             <div className="pt-2 border-t border-slate-100">
               <button
@@ -680,9 +695,304 @@ export default function CleanerPortalPage() {
           {/* CỘT PHẢI: NỘI DUNG CHÍNH (9 CỘT) */}
           <section className="lg:col-span-9 space-y-6">
             {/* ============================================================== */}
-            {/* GIAO DIỆN A: CHI TIẾT CÔNG VIỆC & BÁO CÁO TIẾN ĐỘ + ĐIỀU CHỈNH OPTION/GIÁ */}
+            {/* GIAO DIỆN 0: TỔNG QUAN NHÂN VIÊN DỌN DẸP */}
             {/* ============================================================== */}
-            {activeSidebar === "progress" && selectedTask ? (
+            {activeSidebar === "overview" ? (
+              <div className="space-y-6 animate-in fade-in duration-200">
+                <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-blue-100 uppercase tracking-wider">
+                      Xin chào chuyên viên CleanMate
+                    </div>
+                    <h1 className="text-xl sm:text-2xl font-bold mt-1">
+                      {userProfile?.fullName || "Chuyên viên dọn dẹp"}
+                    </h1>
+                    <p className="text-xs text-blue-100 mt-1 flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span>Đơn vị: {userProfile?.shop?.name || "Đối tác CleanMate"}</span>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSidebar("list");
+                        setCurrentTab("NEW");
+                      }}
+                      className="px-4 py-2 bg-white text-blue-700 hover:bg-blue-50 rounded-xl text-xs font-bold shadow-xs cursor-pointer transition"
+                    >
+                      Nhận đơn mới ({countNew})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSidebar("schedule")}
+                      className="px-4 py-2 bg-blue-500/40 hover:bg-blue-500/60 text-white border border-white/25 rounded-xl text-xs font-bold cursor-pointer transition"
+                    >
+                      Xem lịch tuần
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4 THẺ KPI TỔNG QUAN */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                    <div className="text-xs font-semibold text-slate-500">Lịch hôm nay</div>
+                    <div className="text-2xl font-black text-blue-600 mt-1">{todayTasksCount} ca</div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                    <div className="text-xs font-semibold text-slate-500">Đã nhận / Đang làm</div>
+                    <div className="text-2xl font-black text-amber-600 mt-1">
+                      {countAccepted + countInProgress} đơn
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                    <div className="text-xs font-semibold text-slate-500">Đã hoàn thành</div>
+                    <div className="text-2xl font-black text-emerald-600 mt-1">{countCompleted} đơn</div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                    <div className="text-xs font-semibold text-slate-500">Tổng thu nhập</div>
+                    <div className="text-xl font-black text-slate-900 mt-1 truncate">
+                      {new Intl.NumberFormat("vi-VN").format(stats?.totalIncome || 0)}đ
+                    </div>
+                  </div>
+                </div>
+
+                {/* CÁC CA LÀM SẮP TỚI / ĐANG THỰC HIỆN */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-blue-600" />
+                      Công việc cần chú ý (Hôm nay & Sắp tới)
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSidebar("list");
+                        setCurrentTab("ACCEPTED");
+                      }}
+                      className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      Xem tất cả →
+                    </button>
+                  </div>
+
+                  {(() => {
+                    const upcoming = tasks
+                      .filter((t) => t.status === "IN_PROGRESS" || t.status === "CONFIRMED")
+                      .slice(0, 4);
+                    if (upcoming.length === 0) {
+                      return (
+                        <div className="py-8 text-center text-xs text-slate-400">
+                          Hiện chưa có ca làm nào sắp tới. Hãy kiểm tra mục &quot;Nhận đơn&quot; để nhận việc mới!
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {upcoming.map((t) => (
+                          <div
+                            key={t.id}
+                            className="p-4 rounded-xl border border-slate-200 hover:border-blue-300 bg-slate-50/50 space-y-2 text-xs transition"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                                #{t.bookingCode}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  t.status === "IN_PROGRESS"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-blue-100 text-blue-800"
+                                }`}
+                              >
+                                {t.status === "IN_PROGRESS" ? "Đang thực hiện" : "Đã nhận"}
+                              </span>
+                            </div>
+                            <div className="font-bold text-slate-900">{t.service.title}</div>
+                            <div className="text-slate-600">
+                              Thời gian: <strong>{formatDateTimeVN(t.scheduledDate)}</strong>
+                            </div>
+                            <div className="text-slate-500 truncate">📍 {t.address}</div>
+                            <div className="pt-1 flex items-center justify-between">
+                              <span className="font-bold text-emerald-700">
+                                {new Intl.NumberFormat("vi-VN").format(t.totalPrice)}đ
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenDetail(t)}
+                                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                              >
+                                Mở chi tiết
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            ) : activeSidebar === "revenue" ? (
+              /* ============================================================== */
+              /* GIAO DIỆN 1: BÁO CÁO DOANH THU CỦA NHÂN VIÊN */
+              /* ============================================================== */
+              <div className="space-y-6 animate-in fade-in duration-200">
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <TrendingUp className="w-6 h-6 text-emerald-600" />
+                    Báo cáo doanh thu & Thu nhập
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                    Thống kê chi tiết thu nhập từ các ca dọn dẹp đã hoàn thành của bạn.
+                  </p>
+                </div>
+
+                {(() => {
+                  const completedList = tasks.filter((t) => t.status === "COMPLETED");
+                  const totalRevenue = completedList.reduce((sum, t) => sum + (Number(t.totalPrice) || 0), 0);
+                  const avgPerOrder = completedList.length > 0 ? Math.round(totalRevenue / completedList.length) : 0;
+                  const vnpayRevenue = completedList
+                    .filter((t) => t.payment?.method === "VNPAY")
+                    .reduce((sum, t) => sum + (Number(t.totalPrice) || 0), 0);
+                  const cashRevenue = totalRevenue - vnpayRevenue;
+
+                  return (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+                          <div className="text-xs font-semibold text-slate-500">Tổng thu nhập hoàn thành</div>
+                          <div className="text-2xl font-black text-emerald-600 mt-1">
+                            {new Intl.NumberFormat("vi-VN").format(totalRevenue)}đ
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-1">
+                            Từ {completedList.length} đơn đã nghiệm thu
+                          </div>
+                        </div>
+
+                        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+                          <div className="text-xs font-semibold text-slate-500">Thu nhập TB / đơn</div>
+                          <div className="text-2xl font-black text-blue-600 mt-1">
+                            {new Intl.NumberFormat("vi-VN").format(avgPerOrder)}đ
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-1">
+                            Trung bình mỗi ca hoàn thành
+                          </div>
+                        </div>
+
+                        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-1.5 text-xs">
+                          <div className="font-semibold text-slate-500">Cơ cấu thanh toán</div>
+                          <div className="flex justify-between pt-1">
+                            <span className="text-slate-600">Chuyển khoản / VNPAY:</span>
+                            <strong className="text-blue-700">
+                              {new Intl.NumberFormat("vi-VN").format(vnpayRevenue)}đ
+                            </strong>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-600">Tiền mặt (Thu trực tiếp):</span>
+                            <strong className="text-emerald-700">
+                              {new Intl.NumberFormat("vi-VN").format(cashRevenue)}đ
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                          <h3 className="text-sm font-bold text-slate-900">
+                            Chi tiết lịch sử thu nhập ({completedList.length} đơn)
+                          </h3>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead>
+                              <tr className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold uppercase text-slate-500">
+                                <th className="py-3 px-5">Mã đơn</th>
+                                <th className="py-3 px-4">Dịch vụ</th>
+                                <th className="py-3 px-4">Khách hàng</th>
+                                <th className="py-3 px-4">Ngày thực hiện</th>
+                                <th className="py-3 px-4">Thanh toán</th>
+                                <th className="py-3 px-5 text-right">Doanh thu</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {completedList.length === 0 ? (
+                                <tr>
+                                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                                    Chưa có đơn hàng nào hoàn thành để thống kê doanh thu.
+                                  </td>
+                                </tr>
+                              ) : (
+                                completedList.map((item) => (
+                                  <tr key={item.id} className="hover:bg-slate-50/80 transition">
+                                    <td className="py-3 px-5 font-mono font-bold text-blue-700">
+                                      #{item.bookingCode}
+                                    </td>
+                                    <td className="py-3 px-4 font-semibold text-slate-900">
+                                      {item.service.title}
+                                    </td>
+                                    <td className="py-3 px-4 text-slate-600">
+                                      {item.customer.fullName || "Khách hàng"}
+                                    </td>
+                                    <td className="py-3 px-4 text-slate-500">
+                                      {formatDateTimeVN(item.scheduledDate)}
+                                    </td>
+                                    <td className="py-3 px-4">
+                                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                                        {item.payment?.method || "CASH"}
+                                      </span>
+                                    </td>
+                                    <td className="py-3 px-5 text-right font-bold text-emerald-600">
+                                      +{new Intl.NumberFormat("vi-VN").format(item.totalPrice)}đ
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            ) : activeSidebar === "support" ? (
+              /* ============================================================== */
+              /* GIAO DIỆN 2: HỖ TRỢ & KHIẾU NẠI NỘI BỘ CLEANER */
+              /* ============================================================== */
+              <div className="space-y-6 animate-in fade-in duration-200">
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <HelpCircle className="w-6 h-6 text-blue-600" />
+                    Hỗ trợ đối tác & Xử lý sự cố
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                    Thông tin liên hệ nhanh khi gặp sự cố tại nhà khách hàng hoặc cần điều phối hỗ trợ.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5 shadow-2xs">
+                    <div className="text-xs font-bold uppercase text-blue-600">Công ty quản lý trực thuộc</div>
+                    <div className="text-base font-bold text-slate-900">
+                      {userProfile?.shop?.name || "Đối tác CleanMate"}
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      Khu vực: {userProfile?.shop?.area || "TP. Hồ Chí Minh"}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Địa chỉ: {userProfile?.shop?.address || "Văn phòng đối tác"}
+                    </p>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5 shadow-2xs">
+                    <div className="text-xs font-bold uppercase text-emerald-600">Tổng đài hỗ trợ CleanMate</div>
+                    <div className="text-2xl font-black text-slate-900">1900 8199</div>
+                    <p className="text-xs text-slate-600">Thời gian hỗ trợ: 08:00 - 22:00 hàng ngày</p>
+                    <p className="text-xs text-slate-500">Email: hopdong@cleanmate.vn</p>
+                  </div>
+                </div>
+              </div>
+            ) : activeSidebar === "progress" && selectedTask ? (
               <div className="space-y-6 animate-in fade-in duration-200">
                 {/* Header chi tiết đơn hàng */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2">
