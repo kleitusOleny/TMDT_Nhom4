@@ -5,7 +5,7 @@ import { BookingRecord } from "@/src/lib/admin-data";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/src/app/api/auth/[...nextauth]/route";
 
-async function getBookingsActorRole(req: NextRequest): Promise<Role | null> {
+async function getBookingsActor(req: NextRequest) {
   let userId: number | null = null;
   const sessionCookie = req.cookies.get("cleanmate_session")?.value;
   if (sessionCookie) {
@@ -28,9 +28,15 @@ async function getBookingsActorRole(req: NextRequest): Promise<Role | null> {
   if (!userId) return null;
   const actor = await prisma.user.findUnique({
     where: { id: userId },
-    select: { role: true, isActive: true },
+    select: {
+      id: true,
+      role: true,
+      isActive: true,
+      shopId: true,
+      shops: { select: { id: true } },
+    },
   });
-  return actor?.isActive ? actor.role : null;
+  return actor?.isActive ? actor : null;
 }
 
 export async function GET(req: NextRequest) {
@@ -276,8 +282,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (cleanerId !== undefined) {
-      const actorRole = await getBookingsActorRole(req);
-      if (actorRole !== Role.PROVIDER) {
+      const actor = await getBookingsActor(req);
+      if (!actor || actor.role !== Role.PROVIDER) {
         return NextResponse.json(
           {
             success: false,
@@ -285,6 +291,48 @@ export async function PATCH(req: NextRequest) {
           },
           { status: 403 }
         );
+      }
+
+      const existingBooking = await prisma.booking.findUnique({
+        where: { bookingCode: bookingId },
+        include: { service: { select: { shopId: true } } },
+      });
+      if (!existingBooking) {
+        return NextResponse.json(
+          { success: false, message: "Không tìm thấy đơn hàng" },
+          { status: 404 }
+        );
+      }
+
+      const ownedShopIds = actor.shops.map((s) => s.id);
+      if (actor.shopId && !ownedShopIds.includes(actor.shopId)) {
+        ownedShopIds.push(actor.shopId);
+      }
+      if (!ownedShopIds.includes(existingBooking.service.shopId)) {
+        return NextResponse.json(
+          { success: false, message: "Bạn không có quyền điều phối đơn của công ty khác." },
+          { status: 403 }
+        );
+      }
+
+      if (cleanerId) {
+        const targetCleaner = await prisma.user.findUnique({
+          where: { id: Number(cleanerId) },
+          select: { id: true, shopId: true, isActive: true },
+        });
+        if (
+          !targetCleaner ||
+          !targetCleaner.isActive ||
+          targetCleaner.shopId !== existingBooking.service.shopId
+        ) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Bạn chỉ có thể chọn nhân viên thuộc công ty của mình.",
+            },
+            { status: 403 }
+          );
+        }
       }
     }
 

@@ -250,6 +250,18 @@ export async function PATCH(req: NextRequest) {
       if (!owned.includes(existing.service.shopId)) {
         return NextResponse.json({ success: false, message: "Không có quyền điều phối đơn của công ty khác" }, { status: 403 });
       }
+      if (cleanerId) {
+        const targetCleaner = await prisma.user.findUnique({
+          where: { id: Number(cleanerId) },
+          select: { id: true, shopId: true, isActive: true },
+        });
+        if (!targetCleaner || !targetCleaner.isActive || targetCleaner.shopId !== existing.service.shopId) {
+          return NextResponse.json(
+            { success: false, message: "Bạn chỉ có thể chọn nhân viên thuộc công ty của mình." },
+            { status: 403 }
+          );
+        }
+      }
     } else if (cleanerId !== undefined) {
       return NextResponse.json(
         {

@@ -29,6 +29,7 @@ interface CleanerOption {
   fullName: string;
   phone: string;
   email: string | null;
+  shopId: number | null;
 }
 
 export default function AdminBookingsPage() {
@@ -135,25 +136,30 @@ export default function AdminBookingsPage() {
 
   const fetchServicesAndUsers = async () => {
     try {
-      const [resSrv, resUsr, resCleaners] = await Promise.all([
+      const empParams = new URLSearchParams();
+      if (selectedSellerId) empParams.set("shopId", String(selectedSellerId));
+      const [resSrv, resUsr, resEmployees] = await Promise.all([
         fetch("/api/admin/services"),
         fetch("/api/admin/users?role=CUSTOMER"),
-        fetch("/api/admin/users?role=CLEANER"),
+        fetch(`/api/admin/employees?${empParams.toString()}`),
       ]);
       const jsonSrv = await resSrv.json();
       const jsonUsr = await resUsr.json();
-      const jsonCleaners = await resCleaners.json();
+      const jsonEmployees = await resEmployees.json();
 
       if (jsonSrv.success) setServicesList(jsonSrv.services || []);
       if (jsonUsr.success) setUsersList(jsonUsr.users || []);
-      if (jsonCleaners.success) {
+      if (jsonEmployees.success) {
         setCleanersList(
-          (jsonCleaners.users || []).map((u: { id: number; fullName?: string; phone?: string; email?: string | null }) => ({
-            id: u.id,
-            fullName: u.fullName || "",
-            phone: u.phone || "",
-            email: u.email || null,
-          }))
+          (jsonEmployees.employees || [])
+            .filter((e: { isActive?: boolean }) => e.isActive !== false)
+            .map((u: { id: number; fullName?: string; phone?: string | null; email?: string | null; shopId?: number | null }) => ({
+              id: u.id,
+              fullName: u.fullName || "",
+              phone: u.phone || "",
+              email: u.email || null,
+              shopId: u.shopId ?? null,
+            }))
         );
       }
     } catch (e) {
@@ -173,7 +179,7 @@ export default function AdminBookingsPage() {
       fetchServicesAndUsers();
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, []);
+  }, [selectedSellerId]);
 
   const handleCreateBooking = async (data: {
     serviceId: number;
@@ -225,10 +231,15 @@ export default function AdminBookingsPage() {
     }
   };
 
-  // Mở modal phân công Cleaner
+  // Mở modal phân công Cleaner (chỉ chọn nhân viên thuộc công ty của đơn hàng)
   const handleOpenAssignModal = (booking: BookingRecord) => {
     setAssigningBooking(booking);
-    setSelectedCleanerId(booking.cleanerId || (cleanersList[0]?.id ?? null));
+    const companyCleaners = cleanersList.filter((c) => c.shopId === booking.sellerId);
+    const isCurrentCleanerInCompany =
+      booking.cleanerId && companyCleaners.some((c) => c.id === booking.cleanerId);
+    setSelectedCleanerId(
+      isCurrentCleanerInCompany ? booking.cleanerId! : (companyCleaners[0]?.id ?? null)
+    );
   };
 
   // Xác nhận phân công Cleaner cho đơn đặt dịch vụ
@@ -642,41 +653,49 @@ export default function AdminBookingsPage() {
                 Chọn Chuyên viên dọn dẹp phụ trách (Cleaner):
               </label>
 
-              {cleanersList.length === 0 ? (
-                <div className="p-4 bg-amber-50 rounded-xl text-amber-800 text-center">
-                  Chưa có tài khoản Cleaner nào trong hệ thống. Vui lòng tạo tài khoản vai trò CLEANER trong mục Quản lý người dùng.
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  {cleanersList.map((cleaner) => (
-                    <label
-                      key={cleaner.id}
-                      className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${
-                        selectedCleanerId === cleaner.id
-                          ? "bg-teal-50/70 border-teal-500 shadow-2xs"
-                          : "bg-white border-slate-200 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <input
-                          type="radio"
-                          name="assignedCleaner"
-                          checked={selectedCleanerId === cleaner.id}
-                          onChange={() => setSelectedCleanerId(cleaner.id)}
-                          className="w-4 h-4 text-teal-600 focus:ring-teal-500 cursor-pointer"
-                        />
-                        <div>
-                          <div className="font-bold text-slate-900">{cleaner.fullName}</div>
-                          <div className="text-[11px] text-slate-500 font-mono">{cleaner.phone || "---"} • {cleaner.email || "---"}</div>
+              {(() => {
+                const companyCleaners = cleanersList.filter(
+                  (c) => c.shopId === assigningBooking.sellerId
+                );
+                if (companyCleaners.length === 0) {
+                  return (
+                    <div className="p-4 bg-amber-50 rounded-xl text-amber-800 text-center">
+                      Công ty của bạn chưa có nhân viên nào đang hoạt động. Vui lòng thêm nhân viên trong mục Nhân viên công ty.
+                    </div>
+                  );
+                }
+                return (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {companyCleaners.map((cleaner) => (
+                      <label
+                        key={cleaner.id}
+                        className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${
+                          selectedCleanerId === cleaner.id
+                            ? "bg-teal-50/70 border-teal-500 shadow-2xs"
+                            : "bg-white border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="radio"
+                            name="assignedCleaner"
+                            checked={selectedCleanerId === cleaner.id}
+                            onChange={() => setSelectedCleanerId(cleaner.id)}
+                            className="w-4 h-4 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                          />
+                          <div>
+                            <div className="font-bold text-slate-900">{cleaner.fullName}</div>
+                            <div className="text-[11px] text-slate-500 font-mono">{cleaner.phone || "---"} • {cleaner.email || "---"}</div>
+                          </div>
                         </div>
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                        Sẵn sàng nhận ca
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                          Sẵn sàng nhận ca
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Nút hành động */}
