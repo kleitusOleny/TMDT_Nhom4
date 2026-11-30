@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/src/lib/prisma";
+import { buildRevenueChartBuckets } from "@/src/lib/date-utils";
 
 export async function GET(req: NextRequest) {
   try {
@@ -61,53 +62,10 @@ export async function GET(req: NextRequest) {
       orderBy: { scheduledDate: "asc" },
     });
 
-    // 3. Gom nhóm dữ liệu theo ngày cho Biểu đồ cột
-    const dateMap = new Map<
-      string,
-      { totalRevenue: number; platformFee: number; sellerRevenue: number; orderCount: number }
-    >();
-
-    // Khởi tạo các mốc ngày trong khoảng [fromDate, toDate]
-    const curDate = new Date(fromDate);
-    while (curDate <= toDate) {
-      const dateKey = curDate.toISOString().split("T")[0];
-      dateMap.set(dateKey, {
-        totalRevenue: 0,
-        platformFee: 0,
-        sellerRevenue: 0,
-        orderCount: 0,
-      });
-      curDate.setDate(curDate.getDate() + 1);
-    }
-
-    for (const b of bookings) {
-      const dateKey = b.scheduledDate.toISOString().split("T")[0];
-      const entry = dateMap.get(dateKey) || {
-        totalRevenue: 0,
-        platformFee: 0,
-        sellerRevenue: 0,
-        orderCount: 0,
-      };
-
-      entry.orderCount += 1;
-      if (b.status !== "CANCELLED") {
-        const rev = Number(b.totalPrice);
-        const fee = Math.round(rev * 0.15); // Chiết khấu nền tảng 15%
-        const sellerRev = rev - fee; // Thu nhập thực nhận 85%
-        entry.totalRevenue += rev;
-        entry.platformFee += fee;
-        entry.sellerRevenue += sellerRev;
-      }
-      dateMap.set(dateKey, entry);
-    }
-
-    const columnChartData = Array.from(dateMap.entries()).map(([date, d]) => ({
-      date,
-      totalRevenue: d.totalRevenue,
-      platformFee: d.platformFee,
-      sellerRevenue: d.sellerRevenue,
-      orderCount: d.orderCount,
-    }));
+    // 3. Gom nhóm dữ liệu theo ngày / tuần / tháng cho Biểu đồ cột
+    const columnChartData = buildRevenueChartBuckets(fromDate, toDate, bookings, {
+      excludeCancelledRevenue: true,
+    });
 
     // Tính toán KPI
     const totalGrossRevenue = columnChartData.reduce((sum, d) => sum + d.totalRevenue, 0);

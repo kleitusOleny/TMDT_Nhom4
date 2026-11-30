@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/src/lib/prisma";
 import { BookingStatus, Role } from "@/src/generated/prisma/client";
-import { DailyRevenueRecord } from "@/src/lib/admin-data";
+import { buildRevenueChartBuckets } from "@/src/lib/date-utils";
 
 export async function GET(req: NextRequest) {
   try {
@@ -73,36 +73,8 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
-    // 1. Tạo biểu đồ cột theo từng ngày trong khoảng from -> to
-    const dailyMap: Record<string, DailyRevenueRecord> = {};
-    const curDate = new Date(fromDate);
-    while (curDate <= toDate) {
-      const dStr = curDate.toISOString().split("T")[0];
-      const parts = dStr.split("-");
-      dailyMap[dStr] = {
-        date: dStr,
-        formattedDate: `${parts[2]}/${parts[1]}`,
-        totalRevenue: 0,
-        platformFee: 0,
-        sellerRevenue: 0,
-        orderCount: 0,
-      };
-      curDate.setDate(curDate.getDate() + 1);
-    }
-
-    rangeBookings.forEach((b) => {
-      const dStr = new Date(b.scheduledDate).toISOString().split("T")[0];
-      if (dailyMap[dStr]) {
-        const amt = Number(b.totalPrice);
-        const fee = Math.round(amt * 0.15); // Phí sàn 15%
-        dailyMap[dStr].totalRevenue += amt;
-        dailyMap[dStr].platformFee += fee;
-        dailyMap[dStr].sellerRevenue += amt - fee;
-        dailyMap[dStr].orderCount += 1;
-      }
-    });
-
-    const columnChartData = Object.values(dailyMap);
+    // 1. Tạo biểu đồ cột theo ngày (<1 tháng), tuần (1-5 tháng), hoặc tháng (>=6 tháng)
+    const columnChartData = buildRevenueChartBuckets(fromDate, toDate, rangeBookings);
 
     // Tính toán KPI trong khoảng thời gian
     const totalRevenue = columnChartData.reduce((sum, d) => sum + d.totalRevenue, 0);

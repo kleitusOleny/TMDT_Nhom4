@@ -195,7 +195,11 @@ export default function InteractiveColumnChart({
               }}
             >
               <div className="font-semibold text-slate-200 border-b border-slate-800 pb-1.5 mb-1.5 flex items-center justify-between gap-2">
-                <span>Ngày: {formatDateVN(data[hoveredIndex].date) || data[hoveredIndex].date}</span>
+                <span>
+                  {formatDateVN(data[hoveredIndex].date)
+                    ? `Ngày: ${formatDateVN(data[hoveredIndex].date)}`
+                    : data[hoveredIndex].date}
+                </span>
                 <span className="text-blue-400 font-bold whitespace-nowrap">
                   {data[hoveredIndex].orderCount} đơn
                 </span>
