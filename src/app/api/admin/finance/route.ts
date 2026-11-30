@@ -73,7 +73,10 @@ async function computeShopWalletSummary(shopId: number) {
         status: BookingStatus.COMPLETED,
         service: { shopId },
       },
-      select: { totalPrice: true },
+      select: {
+        totalPrice: true,
+        payment: { select: { method: true } },
+      },
     }),
     prisma.withdrawalRequest.findMany({
       where: { shopId },
@@ -82,14 +85,25 @@ async function computeShopWalletSummary(shopId: number) {
   ]);
 
   let grossRevenue = 0;
+  let onlineGross = 0;
+  let onlineNet = 0;
+  let cashGross = 0;
+  let cashCommissionOwed = 0;
   let platformFee = 0;
-  let earnedNet = 0;
+
   for (const b of completedBookings) {
     const amt = Number(b.totalPrice);
     const fee = Math.round(amt * COMMISSION_RATE);
+    const isCash = (b.payment?.method || "CASH") === "CASH";
     grossRevenue += amt;
     platformFee += fee;
-    earnedNet += amt - fee;
+    if (isCash) {
+      cashGross += amt;
+      cashCommissionOwed += fee;
+    } else {
+      onlineGross += amt;
+      onlineNet += amt - fee;
+    }
   }
 
   let withdrawnCompleted = 0;
@@ -106,19 +120,23 @@ async function computeShopWalletSummary(shopId: number) {
     }
   }
 
-  const availableBalance = Math.max(
-    0,
-    earnedNet - withdrawnCompleted - pendingWithdrawal
-  );
+  const rawBalance =
+    onlineNet - cashCommissionOwed - withdrawnCompleted - pendingWithdrawal;
+  const availableBalance = Math.max(0, rawBalance);
+  const commissionDebt = rawBalance < 0 ? Math.abs(rawBalance) : 0;
 
   return {
     completedOrders: completedBookings.length,
     grossRevenue,
+    onlineGross,
+    onlineNet,
+    cashGross,
+    cashCommissionOwed,
     platformFee,
-    earnedNet,
     withdrawnCompleted,
     pendingWithdrawal,
     availableBalance,
+    commissionDebt,
   };
 }
 
@@ -146,11 +164,16 @@ export async function GET(req: NextRequest) {
           success: true,
           summary: {
             totalGrossRevenue: 0,
+            onlineGross: 0,
+            onlineNet: 0,
+            cashGross: 0,
+            cashCommissionOwed: 0,
             platformCommission: 0,
             totalSellerNet: 0,
             totalWithdrawnCompleted: 0,
             totalPendingWithdrawal: 0,
             availableBalance: 0,
+            commissionDebt: 0,
           },
           shopBreakdown: [],
           withdrawals: [],
@@ -210,11 +233,16 @@ export async function GET(req: NextRequest) {
         shopName: string;
         completedOrders: number;
         grossRevenue: number;
+        onlineGross: number;
+        onlineNet: number;
+        cashGross: number;
+        cashCommissionOwed: number;
         platformFee: number;
         netEarnings: number;
         withdrawnTotal: number;
         pendingWithdrawal: number;
         availableBalance: number;
+        commissionDebt: number;
       }
     >();
 
@@ -224,15 +252,24 @@ export async function GET(req: NextRequest) {
         shopName: s.name,
         completedOrders: 0,
         grossRevenue: 0,
+        onlineGross: 0,
+        onlineNet: 0,
+        cashGross: 0,
+        cashCommissionOwed: 0,
         platformFee: 0,
         netEarnings: 0,
         withdrawnTotal: 0,
         pendingWithdrawal: 0,
         availableBalance: 0,
+        commissionDebt: 0,
       });
     }
 
     let totalGrossRevenue = 0;
+    let onlineGross = 0;
+    let onlineNet = 0;
+    let cashGross = 0;
+    let cashCommissionOwed = 0;
     let platformCommission = 0;
     let totalSellerNet = 0;
 
@@ -240,10 +277,20 @@ export async function GET(req: NextRequest) {
       const gross = Number(b.totalPrice);
       const fee = Math.round(gross * COMMISSION_RATE);
       const net = gross - fee;
+      const paymentMethod = b.payment?.method || "CASH";
+      const isCash = paymentMethod === "CASH";
 
       totalGrossRevenue += gross;
       platformCommission += fee;
       totalSellerNet += net;
+
+      if (isCash) {
+        cashGross += gross;
+        cashCommissionOwed += fee;
+      } else {
+        onlineGross += gross;
+        onlineNet += net;
+      }
 
       const sStat = shopStatsMap.get(b.service.shopId);
       if (sStat) {
@@ -251,6 +298,13 @@ export async function GET(req: NextRequest) {
         sStat.grossRevenue += gross;
         sStat.platformFee += fee;
         sStat.netEarnings += net;
+        if (isCash) {
+          sStat.cashGross += gross;
+          sStat.cashCommissionOwed += fee;
+        } else {
+          sStat.onlineGross += gross;
+          sStat.onlineNet += net;
+        }
       }
 
       return {
@@ -263,7 +317,9 @@ export async function GET(req: NextRequest) {
         grossAmount: gross,
         commissionFee: fee,
         netAmount: net,
-        paymentMethod: b.payment?.method || "CASH",
+        walletDelta: isCash ? -fee : net,
+        paymentMethod,
+        isCash,
         settledAt: b.updatedAt.toISOString(),
       };
     });
@@ -287,26 +343,37 @@ export async function GET(req: NextRequest) {
     }
 
     for (const sStat of shopStatsMap.values()) {
-      sStat.availableBalance = Math.max(
-        0,
-        sStat.netEarnings - sStat.withdrawnTotal - sStat.pendingWithdrawal
-      );
+      const raw =
+        sStat.onlineNet -
+        sStat.cashCommissionOwed -
+        sStat.withdrawnTotal -
+        sStat.pendingWithdrawal;
+      sStat.availableBalance = Math.max(0, raw);
+      sStat.commissionDebt = raw < 0 ? Math.abs(raw) : 0;
     }
 
-    const availableBalance = Math.max(
-      0,
-      totalSellerNet - totalWithdrawnCompleted - totalPendingWithdrawal
-    );
+    const rawTotalBalance =
+      onlineNet -
+      cashCommissionOwed -
+      totalWithdrawnCompleted -
+      totalPendingWithdrawal;
+    const availableBalance = Math.max(0, rawTotalBalance);
+    const commissionDebt = rawTotalBalance < 0 ? Math.abs(rawTotalBalance) : 0;
 
     return NextResponse.json({
       success: true,
       summary: {
         totalGrossRevenue,
+        onlineGross,
+        onlineNet,
+        cashGross,
+        cashCommissionOwed,
         platformCommission,
         totalSellerNet,
         totalWithdrawnCompleted,
         totalPendingWithdrawal,
         availableBalance,
+        commissionDebt,
       },
       shopBreakdown: Array.from(shopStatsMap.values()).sort(
         (a, b) => b.grossRevenue - a.grossRevenue

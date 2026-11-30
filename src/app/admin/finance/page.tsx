@@ -19,11 +19,16 @@ import {
 
 interface FinanceSummary {
   totalGrossRevenue: number;
+  onlineGross: number;
+  onlineNet: number;
+  cashGross: number;
+  cashCommissionOwed: number;
   platformCommission: number;
   totalSellerNet: number;
   totalWithdrawnCompleted: number;
   totalPendingWithdrawal: number;
   availableBalance: number;
+  commissionDebt: number;
 }
 
 interface ShopBreakdownItem {
@@ -31,11 +36,16 @@ interface ShopBreakdownItem {
   shopName: string;
   completedOrders: number;
   grossRevenue: number;
+  onlineGross: number;
+  onlineNet: number;
+  cashGross: number;
+  cashCommissionOwed: number;
   platformFee: number;
   netEarnings: number;
   withdrawnTotal: number;
   pendingWithdrawal: number;
   availableBalance: number;
+  commissionDebt: number;
 }
 
 interface WithdrawalItem {
@@ -66,7 +76,9 @@ interface SettlementItem {
   grossAmount: number;
   commissionFee: number;
   netAmount: number;
+  walletDelta: number;
   paymentMethod: string;
+  isCash: boolean;
   settledAt: string;
 }
 
@@ -102,11 +114,16 @@ export default function AdminFinancePage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [summary, setSummary] = useState<FinanceSummary>({
     totalGrossRevenue: 0,
+    onlineGross: 0,
+    onlineNet: 0,
+    cashGross: 0,
+    cashCommissionOwed: 0,
     platformCommission: 0,
     totalSellerNet: 0,
     totalWithdrawnCompleted: 0,
     totalPendingWithdrawal: 0,
     availableBalance: 0,
+    commissionDebt: 0,
   });
   const [shopBreakdown, setShopBreakdown] = useState<ShopBreakdownItem[]>([]);
   const [withdrawals, setWithdrawals] = useState<WithdrawalItem[]>([]);
@@ -307,8 +324,13 @@ export default function AdminFinancePage() {
               <div className="text-3xl font-black mt-2">
                 {formatVND(summary.availableBalance)}
               </div>
+              {summary.commissionDebt > 0 && (
+                <div className="mt-2 px-2.5 py-1 rounded-lg bg-rose-500/90 text-white text-[11px] font-bold">
+                  Cần nộp hoa hồng tiền mặt cho sàn: {formatVND(summary.commissionDebt)}
+                </div>
+              )}
               <div className="mt-4 pt-4 border-t border-white/20 flex items-center justify-between text-xs text-blue-100">
-                <span>Hoa hồng sàn: 15%</span>
+                <span>VNPay (+85%) − HH Tiền mặt (15%)</span>
                 <span className="font-semibold text-white">
                   Đối soát tự động
                 </span>
@@ -336,27 +358,27 @@ export default function AdminFinancePage() {
           </div>
 
           <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-              <div className="text-xs font-semibold text-slate-500">
-                Tổng doanh thu đơn hoàn thành (100%)
+            <div className="bg-white p-5 rounded-2xl border border-emerald-200 shadow-xs flex flex-col justify-between">
+              <div className="text-xs font-semibold text-emerald-700">
+                Đơn VNPay / Online (Cộng vào ví 85%)
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 mt-2">
-                {formatVND(summary.totalGrossRevenue)}
+              <div className="text-2xl font-extrabold text-emerald-600 mt-2">
+                +{formatVND(summary.onlineNet)}
               </div>
-              <div className="text-[11px] text-slate-400 mt-2">
-                Phí nền tảng 15%: -{formatVND(summary.platformCommission)}
+              <div className="text-[11px] text-slate-500 mt-2">
+                Tổng thu VNPay: {formatVND(summary.onlineGross)} (Phí 15%: -{formatVND(summary.onlineGross - summary.onlineNet)})
               </div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-              <div className="text-xs font-semibold text-emerald-700">
-                Tổng thu nhập thực nhận (85%)
+            <div className="bg-white p-5 rounded-2xl border border-rose-200 shadow-xs flex flex-col justify-between">
+              <div className="text-xs font-semibold text-rose-700">
+                Hoa hồng đơn Tiền mặt cần trả (15%)
               </div>
-              <div className="text-2xl font-extrabold text-emerald-600 mt-2">
-                {formatVND(summary.totalSellerNet)}
+              <div className="text-2xl font-extrabold text-rose-600 mt-2">
+                -{formatVND(summary.cashCommissionOwed)}
               </div>
-              <div className="text-[11px] text-slate-400 mt-2">
-                Từ {settlements.length} đơn hoàn thành
+              <div className="text-[11px] text-slate-500 mt-2">
+                Tiền mặt đã thu trực tiếp: {formatVND(summary.cashGross)}
               </div>
             </div>
 
@@ -456,11 +478,11 @@ export default function AdminFinancePage() {
                 <tr>
                   <th className="px-6 py-3">Công ty / Đối tác</th>
                   <th className="px-6 py-3 text-right">Đơn hoàn thành</th>
-                  <th className="px-6 py-3 text-right">Tổng doanh thu</th>
+                  <th className="px-6 py-3 text-right">VNPay (Cộng ví 85%)</th>
+                  <th className="px-6 py-3 text-right">Tiền mặt (Nợ HH 15%)</th>
                   <th className="px-6 py-3 text-right">Hoa hồng sàn (15%)</th>
-                  <th className="px-6 py-3 text-right">Đối tác nhận (85%)</th>
                   <th className="px-6 py-3 text-right">Đã rút / Chờ rút</th>
-                  <th className="px-6 py-3 text-right">Số dư ví khả dụng</th>
+                  <th className="px-6 py-3 text-right">Số dư ví / Nợ HH</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -472,14 +494,24 @@ export default function AdminFinancePage() {
                     <td className="px-6 py-3.5 text-right font-semibold text-slate-700">
                       {s.completedOrders}
                     </td>
-                    <td className="px-6 py-3.5 text-right font-semibold text-slate-900">
-                      {formatVND(s.grossRevenue)}
+                    <td className="px-6 py-3.5 text-right">
+                      <div className="font-bold text-emerald-600">
+                        +{formatVND(s.onlineNet)}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        Tổng: {formatVND(s.onlineGross)}
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5 text-right">
+                      <div className="font-bold text-rose-600">
+                        -{formatVND(s.cashCommissionOwed)}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        Thu: {formatVND(s.cashGross)}
+                      </div>
                     </td>
                     <td className="px-6 py-3.5 text-right font-bold text-blue-600">
                       +{formatVND(s.platformFee)}
-                    </td>
-                    <td className="px-6 py-3.5 text-right font-bold text-emerald-600">
-                      {formatVND(s.netEarnings)}
                     </td>
                     <td className="px-6 py-3.5 text-right text-slate-600">
                       <div>{formatVND(s.withdrawnTotal)}</div>
@@ -489,8 +521,16 @@ export default function AdminFinancePage() {
                         </div>
                       )}
                     </td>
-                    <td className="px-6 py-3.5 text-right font-extrabold text-slate-900">
-                      {formatVND(s.availableBalance)}
+                    <td className="px-6 py-3.5 text-right font-extrabold">
+                      {s.commissionDebt > 0 ? (
+                        <span className="text-rose-600">
+                          Nợ HH: {formatVND(s.commissionDebt)}
+                        </span>
+                      ) : (
+                        <span className="text-slate-900">
+                          {formatVND(s.availableBalance)}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -667,9 +707,10 @@ export default function AdminFinancePage() {
                 <tr>
                   <th className="px-6 py-3">Mã đơn</th>
                   <th className="px-6 py-3">Dịch vụ &amp; Công ty</th>
+                  <th className="px-6 py-3">Thanh toán</th>
                   <th className="px-6 py-3 text-right">Tổng tiền</th>
                   <th className="px-6 py-3 text-right">Hoa hồng (15%)</th>
-                  <th className="px-6 py-3 text-right">Thực nhận (85%)</th>
+                  <th className="px-6 py-3 text-right">Tác động ví</th>
                   <th className="px-6 py-3">Ngày hoàn thành</th>
                 </tr>
               </thead>
@@ -687,14 +728,33 @@ export default function AdminFinancePage() {
                         {s.shopName} • KH: {s.customerName}
                       </div>
                     </td>
+                    <td className="px-6 py-3.5 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
+                          s.isCash
+                            ? "bg-amber-50 text-amber-700 border border-amber-200"
+                            : "bg-blue-50 text-blue-700 border border-blue-200"
+                        }`}
+                      >
+                        {s.isCash ? "Tiền mặt" : s.paymentMethod}
+                      </span>
+                    </td>
                     <td className="px-6 py-3.5 text-right font-semibold text-slate-900 whitespace-nowrap">
                       {formatVND(s.grossAmount)}
                     </td>
                     <td className="px-6 py-3.5 text-right font-bold text-blue-600 whitespace-nowrap">
-                      -{formatVND(s.commissionFee)}
+                      {formatVND(s.commissionFee)}
                     </td>
-                    <td className="px-6 py-3.5 text-right font-bold text-emerald-600 whitespace-nowrap">
-                      +{formatVND(s.netAmount)}
+                    <td className="px-6 py-3.5 text-right whitespace-nowrap">
+                      {s.isCash ? (
+                        <span className="font-bold text-rose-600">
+                          -{formatVND(s.commissionFee)} (Nợ HH)
+                        </span>
+                      ) : (
+                        <span className="font-bold text-emerald-600">
+                          +{formatVND(s.netAmount)} (Cộng ví)
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-3.5 text-slate-500 whitespace-nowrap">
                       {formatDateTimeVN(s.settledAt)}
