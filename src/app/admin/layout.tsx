@@ -216,7 +216,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       return viewMode === "ADMIN" ? "Quản lý Lịch hẹn & Đơn đặt dịch vụ" : "Đơn hàng nhận việc";
     }
     if (pathname.startsWith("/admin/schedule")) {
-      return "Quản lý Lịch làm việc Trực quan";
+      return "Quản lý Lịch làm việc";
     }
     if (pathname.startsWith("/admin/finance")) {
       return viewMode === "ADMIN" ? "Báo cáo Tài chính & Hoa hồng 15%" : "Ví doanh thu & Rút tiền";
@@ -277,7 +277,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       isActive: pathname.startsWith("/admin/bookings"),
     },
     {
-      label: "Lịch làm việc trực quan",
+      label: "Lịch làm việc",
       href: "/admin/schedule",
       icon: CalendarDays,
       adminOnly: false,

@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useAdmin } from "../layout";
-import { formatDateVN } from "@/src/lib/date-utils";
+import { formatDateVN, formatDateTimeVN } from "@/src/lib/date-utils";
 import DateInputVN from "@/src/components/DateInputVN";
+import EmployeeDetailModal from "@/src/components/EmployeeDetailModal";
 import {
   Calendar,
   ChevronLeft,
@@ -12,12 +13,14 @@ import {
   LayoutGrid,
   Clock,
   MapPin,
-  Phone,
   AlertCircle,
   CheckCircle2,
   Loader2,
   X,
   UserCheck,
+  Building2,
+  Banknote,
+  FileText,
 } from "lucide-react";
 
 interface ScheduleEmployee {
@@ -117,6 +120,7 @@ export default function AdminSchedulePage() {
 
   // Modal chi tiết / điều phối lịch
   const [selectedBooking, setSelectedBooking] = useState<ScheduleBooking | null>(null);
+  const [detailEmployeeId, setDetailEmployeeId] = useState<number | null>(null);
   const [editCleanerId, setEditCleanerId] = useState<string>("");
   const [editDate, setEditDate] = useState<string>("");
   const [editTime, setEditTime] = useState<string>("09:00");
@@ -271,7 +275,11 @@ export default function AdminSchedulePage() {
                   key={b.id}
                   className="bg-white rounded-xl border border-amber-200/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
                 >
-                  <div className="space-y-1 text-xs min-w-0">
+                  <div
+                    onClick={() => openBookingModal(b)}
+                    className="space-y-1 text-xs min-w-0 cursor-pointer hover:opacity-80 transition"
+                    title="Nhấn để xem chi tiết đơn hàng"
+                  >
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
                         #{b.bookingCode}
@@ -413,12 +421,12 @@ export default function AdminSchedulePage() {
         </div>
       </div>
 
-      {/* 3. BẢNG LỊCH TRỰC QUAN */}
+      {/* 3. BẢNG LỊCH LÀM VIỆC */}
       {loading ? (
         <div className="bg-white rounded-2xl border border-slate-200 py-16 text-center text-slate-400">
           <div className="inline-flex items-center gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
-            <span className="text-sm font-medium">Đang tải lịch trực quan...</span>
+            <span className="text-sm font-medium">Đang tải lịch làm việc...</span>
           </div>
         </div>
       ) : scheduleView === "matrix" ? (
@@ -457,15 +465,22 @@ export default function AdminSchedulePage() {
                 employees.map((emp) => (
                   <tr key={emp.id} className="align-top hover:bg-slate-50/40">
                     <td className="p-3.5 sticky left-0 bg-white z-10 border-r border-slate-200">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setDetailEmployeeId(emp.id)}
+                        className="w-full text-left flex items-center gap-2.5 group cursor-pointer"
+                        title="Nhấn để xem chi tiết nhân viên"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition">
                           {emp.fullName.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 truncate">{emp.fullName}</div>
+                          <div className="text-xs font-bold text-slate-900 group-hover:text-blue-600 group-hover:underline truncate transition">
+                            {emp.fullName}
+                          </div>
                           <div className="text-[10px] text-slate-500 truncate">{emp.shopName}</div>
                         </div>
-                      </div>
+                      </button>
                     </td>
                     {weekDays.map((day) => {
                       const dayBookings = bookings.filter(
@@ -539,10 +554,17 @@ export default function AdminSchedulePage() {
                     dayBookings.map((b) => {
                       const st = STATUS_STYLE[b.status] || STATUS_STYLE.PENDING;
                       return (
-                        <button
+                        <div
                           key={b.id}
-                          type="button"
+                          role="button"
+                          tabIndex={0}
                           onClick={() => openBookingModal(b)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              openBookingModal(b);
+                            }
+                          }}
                           className={`w-full text-left p-2.5 rounded-xl border text-[11px] transition cursor-pointer ${st.card}`}
                         >
                           <div className="flex items-center justify-between font-bold text-slate-900">
@@ -556,10 +578,25 @@ export default function AdminSchedulePage() {
                           </div>
                           <div className="font-bold text-slate-800 truncate mt-1">{b.serviceTitle}</div>
                           <div className="text-[10px] text-slate-600 mt-0.5 truncate">
-                            NV: <strong>{b.cleanerName || "Chưa gán"}</strong>
+                            NV:{" "}
+                            {b.cleanerId ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDetailEmployeeId(b.cleanerId);
+                                }}
+                                className="font-bold text-blue-700 hover:underline cursor-pointer"
+                                title="Nhấn để xem chi tiết nhân viên"
+                              >
+                                {b.cleanerName || "Nhân viên"}
+                              </button>
+                            ) : (
+                              <strong>Chưa gán</strong>
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-500 truncate">KH: {b.customerName}</div>
-                        </button>
+                        </div>
                       );
                     })
                   )}
@@ -570,18 +607,30 @@ export default function AdminSchedulePage() {
         </div>
       )}
 
-      {/* MODAL CHI TIẾT & ĐIỀU PHỐI LỊCH */}
+      {/* MODAL CHI TIẾT ĐƠN HÀNG & ĐIỀU PHỐI LỊCH */}
       {selectedBooking && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl border border-slate-200 space-y-4 my-6">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100 gap-3">
               <div>
-                <h3 className="font-bold text-base text-slate-900">
-                  Điều phối lịch đơn #{selectedBooking.bookingCode}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">{selectedBooking.serviceTitle}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-bold text-base text-slate-900">
+                    Đơn hàng #{selectedBooking.bookingCode}
+                  </h3>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      (STATUS_STYLE[selectedBooking.status] || STATUS_STYLE.PENDING).badge
+                    }`}
+                  >
+                    {(STATUS_STYLE[selectedBooking.status] || STATUS_STYLE.PENDING).label}
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-blue-700 mt-1">
+                  {selectedBooking.serviceTitle}
+                </p>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedBooking(null)}
                 className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
@@ -589,24 +638,81 @@ export default function AdminSchedulePage() {
               </button>
             </div>
 
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs space-y-1.5 text-slate-700">
-              <div className="flex items-center gap-1.5">
-                <UserCheck className="w-3.5 h-3.5 text-blue-600" />
+            {/* THÔNG TIN CHI TIẾT ĐƠN HÀNG */}
+            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 text-xs space-y-2 text-slate-700">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>
+                    Khách hàng: <strong>{selectedBooking.customerName}</strong> ({selectedBooking.customerPhone})
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Banknote className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>
+                    Tổng tiền:{" "}
+                    <strong className="text-emerald-700">
+                      {selectedBooking.totalPrice.toLocaleString("vi-VN")}đ
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>
+                    Lịch hẹn: <strong>{formatDateTimeVN(selectedBooking.scheduledDate)}</strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span>
+                    Đơn vị: <strong>{selectedBooking.shopName}</strong>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-1.5 pt-1 border-t border-slate-200/70">
+                <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
                 <span>
-                  Khách hàng: <strong>{selectedBooking.customerName}</strong> ({selectedBooking.customerPhone})
+                  Địa chỉ: <strong>{selectedBooking.address}</strong>
                 </span>
               </div>
-              <div className="flex items-start gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
-                <span>{selectedBooking.address}</span>
-              </div>
+
               <div className="flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Đơn vị: {selectedBooking.shopName}</span>
+                <Users className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                <span>
+                  Nhân viên phụ trách:{" "}
+                  {selectedBooking.cleanerId ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cid = selectedBooking.cleanerId;
+                        setSelectedBooking(null);
+                        setDetailEmployeeId(cid);
+                      }}
+                      className="font-bold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      {selectedBooking.cleanerName || "Nhân viên"}
+                    </button>
+                  ) : (
+                    <strong className="text-amber-700">Chưa phân công</strong>
+                  )}
+                </span>
               </div>
+
+              {selectedBooking.note && (
+                <div className="flex items-start gap-1.5 pt-1 border-t border-slate-200/70">
+                  <FileText className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                  <span>
+                    Ghi chú: <em className="text-slate-600">{selectedBooking.note}</em>
+                  </span>
+                </div>
+              )}
             </div>
 
-            <form onSubmit={handleSaveBookingSchedule} className="space-y-3.5 text-xs">
+            <form onSubmit={handleSaveBookingSchedule} className="space-y-3.5 text-xs pt-1 border-t border-slate-100">
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                Điều phối &amp; Cập nhật lịch làm việc
+              </div>
               <div>
                 <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
                   Phân công nhân viên thực hiện
@@ -689,6 +795,11 @@ export default function AdminSchedulePage() {
           </div>
         </div>
       )}
+      {/* MODAL CHI TIẾT NHÂN VIÊN */}
+      <EmployeeDetailModal
+        employeeId={detailEmployeeId}
+        onClose={() => setDetailEmployeeId(null)}
+      />
     </div>
   );
 }
