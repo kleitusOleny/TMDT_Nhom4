@@ -34,7 +34,7 @@ function stringifyParams(params: Record<string, string>): string {
 export function createVnpayPaymentUrl(params: BuildPaymentUrlParams): string {
   const tmnCode = process.env.VNP_TMN_CODE || "CLEANMAT";
   const secretKey = process.env.VNP_HASH_SECRET || "CLEANMATESECRETKEY2026VN";
-  const vnpUrl = process.env.VNP_URL || "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
+  const vnpUrl = process.env.VNP_URL || "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html";
   const defaultReturnUrl = process.env.VNP_RETURN_URL || "http://localhost:3000/api/payment/vnpay-return";
 
   const date = new Date();
