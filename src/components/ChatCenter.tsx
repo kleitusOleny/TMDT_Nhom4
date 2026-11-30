@@ -492,7 +492,7 @@ export default function ChatCenter({
         ) : (
           <>
             {/* HEADER */}
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50/50">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50/50 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-blue-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
                   {(activeConvMeta?.peer?.fullName || "U").charAt(0).toUpperCase()}
@@ -535,7 +535,7 @@ export default function ChatCenter({
             </div>
 
             {/* DANH SÁCH TIN NHẮN */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-slate-50/40">
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3 bg-slate-50/40">
               {/* THÔNG TIN ĐƠN HÀNG HOẶC KHIẾU NẠI HIỂN THỊ GIỮA KHUNG CHAT */}
               {activeConvMeta?.booking && (
                 <div className="mx-auto max-w-md w-full bg-white border border-blue-200 rounded-2xl p-4 shadow-xs text-xs space-y-2 mb-3">
@@ -659,7 +659,7 @@ export default function ChatCenter({
             {/* FORM GỬI TIN NHẮN */}
             <form
               onSubmit={handleSend}
-              className="p-3.5 border-t border-slate-200 bg-white flex items-center gap-2.5"
+              className="p-3.5 border-t border-slate-200 bg-white flex items-center gap-2.5 shrink-0"
             >
               <input
                 type="text"

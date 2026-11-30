@@ -11,12 +11,12 @@ function ChatPageContent() {
   const initialConversationId = cParam ? Number(cParam) || null : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="h-screen overflow-hidden bg-slate-50 flex flex-col">
       <Header />
-      <main className="flex-1 w-full flex flex-col">
+      <main className="flex-1 min-h-0 w-full flex flex-col">
         <ChatCenter
           initialConversationId={initialConversationId}
-          className="flex-1 min-h-[560px] h-[calc(100vh-80px)] rounded-none border-x-0 border-b-0 shadow-none"
+          className="flex-1 min-h-0 rounded-none border-x-0 border-b-0 shadow-none"
         />
       </main>
     </div>
