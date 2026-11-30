@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Header from "@/src/components/Header";
 import Footer from "@/src/components/Footer";
+import DateInputVN from "@/src/components/DateInputVN";
 import { formatDateVN } from "@/src/lib/date-utils";
 import {
   MapPin,
@@ -849,15 +850,13 @@ export default function CheckoutPage() {
                   <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
                     Ngày dọn dẹp / thực hiện <span className="text-rose-500">*</span>
                   </label>
-                  <div className="relative">
-                    <input
-                      type="date"
-                      value={scheduledDate}
-                      min={new Date().toISOString().split("T")[0]}
-                      onChange={(e) => setScheduledDate(e.target.value)}
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition"
-                    />
-                  </div>
+                  <DateInputVN
+                    value={scheduledDate}
+                    min={new Date().toISOString().split("T")[0]}
+                    onChange={(val) => setScheduledDate(val)}
+                    placeholder="dd/mm/yyyy"
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition"
+                  />
                 </div>
 
                 <div>

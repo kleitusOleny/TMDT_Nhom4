@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Header from "@/src/components/Header";
+import DateInputVN from "@/src/components/DateInputVN";
 import {
   Sparkles,
   MapPin,
@@ -294,12 +295,12 @@ export default function CleanMateHome() {
                       Ngày cần dọn
                     </label>
                     <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
-                      <input
-                        type="date"
+                      <DateInputVN
                         value={bookingDate}
-                        onChange={(e) => setBookingDate(e.target.value)}
-                        className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-800 outline-none cursor-pointer"
+                        onChange={(val) => setBookingDate(val)}
+                        min={new Date().toISOString().split("T")[0]}
+                        placeholder="dd/mm/yyyy"
+                        className="w-full bg-transparent text-xs sm:text-sm font-semibold text-slate-800 outline-none"
                       />
                     </div>
                   </div>

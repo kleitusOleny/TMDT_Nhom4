@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDateVN, formatDateTimeVN } from "@/src/lib/date-utils";
 import Header from "@/src/components/Header";
+import DateInputVN from "@/src/components/DateInputVN";
 import {
   Star,
   CheckCircle2,
@@ -923,15 +924,13 @@ function DichVuContent({ serviceId }: { serviceId: string }) {
                   <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
                     CHỌN NGÀY DỌN DẸP
                   </label>
-                  <div className="relative">
-                    <input
-                      type="date"
-                      value={cleaningDate}
-                      onChange={(e) => setCleaningDate(e.target.value)}
-                      className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 outline-none focus:border-blue-600 cursor-pointer"
-                    />
-                    <Calendar className="w-4 h-4 text-slate-400 absolute right-3.5 top-3 pointer-events-none" />
-                  </div>
+                  <DateInputVN
+                    value={cleaningDate}
+                    min={new Date().toISOString().split("T")[0]}
+                    onChange={(val) => setCleaningDate(val)}
+                    placeholder="dd/mm/yyyy"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800 outline-none focus:border-blue-600"
+                  />
                 </div>
 
                 {/* Tổng tạm tính */}

@@ -1,6 +1,7 @@
 import React from "react";
 import { UserRecord, ProviderRecord, ServiceRecord, BookingRecord } from "@/src/lib/admin-data";
 import { formatDateVN } from "@/src/lib/date-utils";
+import DateInputVN from "@/src/components/DateInputVN";
 import { X, User, Building2, Plus, Trash2, MapPin, Calendar, CreditCard, Star, ShoppingBag, Eye, Phone, Mail, ShieldCheck, CheckCircle2, TicketPercent } from "lucide-react";
 
 // Format VNĐ
@@ -1422,12 +1423,11 @@ export function CreateBookingModal({
               <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
                 Ngày thực hiện <span className="text-rose-500">*</span>
               </label>
-              <input
-                type="date"
+              <DateInputVN
                 required
                 value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600 cursor-pointer"
+                onChange={(val) => setScheduledDate(val)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
               />
             </div>
             <div>

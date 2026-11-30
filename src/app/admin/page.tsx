@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useAdmin } from "./layout";
+import DateInputVN from "@/src/components/DateInputVN";
 import {
   DollarSign,
   TrendingUp,
@@ -106,22 +107,24 @@ export default function AdminAnalyticsPage() {
       <div className="bg-white p-5 rounded-2xl shadow-xs border border-slate-200 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
-            <span className="text-slate-500 font-medium">Từ ngày:</span>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="bg-transparent font-semibold text-slate-800 outline-none cursor-pointer"
-            />
+            <span className="text-slate-500 font-medium whitespace-nowrap">Từ ngày:</span>
+            <div className="w-32">
+              <DateInputVN
+                value={fromDate}
+                onChange={(val) => setFromDate(val)}
+                className="w-full bg-transparent font-semibold text-slate-800 outline-none"
+              />
+            </div>
           </div>
           <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
-            <span className="text-slate-500 font-medium">Đến ngày:</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="bg-transparent font-semibold text-slate-800 outline-none cursor-pointer"
-            />
+            <span className="text-slate-500 font-medium whitespace-nowrap">Đến ngày:</span>
+            <div className="w-32">
+              <DateInputVN
+                value={toDate}
+                onChange={(val) => setToDate(val)}
+                className="w-full bg-transparent font-semibold text-slate-800 outline-none"
+              />
+            </div>
           </div>
           <button
             onClick={fetchAnalytics}
