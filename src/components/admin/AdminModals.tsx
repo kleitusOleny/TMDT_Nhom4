@@ -2,7 +2,7 @@ import React from "react";
 import { UserRecord, ProviderRecord, ServiceRecord, BookingRecord } from "@/src/lib/admin-data";
 import { formatDateVN } from "@/src/lib/date-utils";
 import DateInputVN from "@/src/components/DateInputVN";
-import { X, User, Building2, Plus, Trash2, MapPin, Calendar, CreditCard, Star, ShoppingBag, Eye, Phone, Mail, ShieldCheck, CheckCircle2, TicketPercent } from "lucide-react";
+import { X, User, Building2, Plus, Trash2, MapPin, Calendar, CreditCard, Star, ShoppingBag, Eye, Phone, Mail, ShieldCheck, CheckCircle2, TicketPercent, Flag } from "lucide-react";
 
 // Format VNĐ
 const formatVND = (num: number) => {
@@ -31,6 +31,55 @@ export function BookingDetailModal({
   onClose: () => void;
   onUpdateStatus: (bookingId: string, status: "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED") => void;
 }) {
+  const [isReportOpen, setIsReportOpen] = React.useState(false);
+  const [reportTarget, setReportTarget] = React.useState<"CUSTOMER" | "CLEANER">("CUSTOMER");
+  const [reportTitle, setReportTitle] = React.useState("Khách hàng bom lịch / Không liên lạc được");
+  const [reportDetails, setReportDetails] = React.useState("");
+  const [isSendingReport, setIsSendingReport] = React.useState(false);
+  const [reportFeedback, setReportFeedback] = React.useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const handleSubmitBookingReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportDetails.trim() || isSendingReport) return;
+    setIsSendingReport(true);
+    setReportFeedback(null);
+
+    const targetUserId =
+      reportTarget === "CLEANER" && booking.cleanerId ? booking.cleanerId : booking.customerId;
+    const targetName =
+      reportTarget === "CLEANER" && booking.assignedStaff
+        ? booking.assignedStaff
+        : booking.customerName;
+
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "CUSTOMER",
+          title: reportTitle,
+          details: reportDetails.trim(),
+          bookingCode: booking.id,
+          targetName,
+          reportedUserId: targetUserId || undefined,
+          reportedShopId: booking.sellerId,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setReportFeedback({ type: "success", text: "Đã gửi báo cáo người dùng lên hệ thống quản trị!" });
+        setReportDetails("");
+        setTimeout(() => setIsReportOpen(false), 1200);
+      } else {
+        setReportFeedback({ type: "error", text: json.message || "Không thể gửi báo cáo" });
+      }
+    } catch {
+      setReportFeedback({ type: "error", text: "Lỗi kết nối máy chủ" });
+    } finally {
+      setIsSendingReport(false);
+    }
+  };
+
   // Trích xuất thông tin mã giảm giá / voucher nếu có trong note
   let voucherInfo: { code: string; discountText?: string } | null = null;
   if (booking.note) {
@@ -199,8 +248,111 @@ export function BookingDetailModal({
           </div>
         )}
 
+        {/* Form báo cáo người dùng của đơn hàng */}
+        {isReportOpen && (
+          <form onSubmit={handleSubmitBookingReport} className="p-4 bg-rose-50/70 border border-rose-200 rounded-2xl space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <h4 className="font-bold text-rose-800 flex items-center gap-1.5">
+                <Flag className="w-3.5 h-3.5" />
+                Báo cáo vi phạm người dùng (Đơn #{booking.id})
+              </h4>
+              <button
+                type="button"
+                onClick={() => setIsReportOpen(false)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Đối tượng báo cáo</label>
+                <select
+                  value={reportTarget}
+                  onChange={(e) => {
+                    const val = e.target.value as "CUSTOMER" | "CLEANER";
+                    setReportTarget(val);
+                    setReportTitle(
+                      val === "CLEANER"
+                        ? "Nhân viên đi trễ / Thái độ chưa phù hợp"
+                        : "Khách hàng bom lịch / Không liên lạc được"
+                    );
+                  }}
+                  className="w-full px-3 py-2 bg-white border border-rose-200 rounded-xl text-slate-900 outline-none"
+                >
+                  <option value="CUSTOMER">Khách hàng: {booking.customerName}</option>
+                  {booking.cleanerId && (
+                    <option value="CLEANER">Nhân viên: {booking.assignedStaff || `#${booking.cleanerId}`}</option>
+                  )}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Loại sự cố / Lý do</label>
+                <select
+                  value={reportTitle}
+                  onChange={(e) => setReportTitle(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-rose-200 rounded-xl text-slate-900 outline-none"
+                >
+                  {reportTarget === "CUSTOMER" ? (
+                    <>
+                      <option value="Khách hàng bom lịch / Không liên lạc được">Bom lịch / Không liên lạc được</option>
+                      <option value="Sai địa chỉ / Điều kiện làm việc không an toàn">Sai địa chỉ / Không an toàn</option>
+                      <option value="Thái độ thiếu tôn trọng / Quấy rối nhân viên">Thái độ thiếu tôn trọng</option>
+                      <option value="Từ chối thanh toán / Gian lận đơn hàng">Từ chối thanh toán / Gian lận</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="Nhân viên đi trễ / Tự ý hủy ca">Đi trễ / Tự ý hủy ca</option>
+                      <option value="Chất lượng dọn dẹp không đạt chuẩn">Làm việc thiếu trách nhiệm</option>
+                      <option value="Thái độ phục vụ chưa phù hợp">Thái độ chưa phù hợp</option>
+                    </>
+                  )}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Mô tả chi tiết vi phạm <span className="text-rose-500">*</span>
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={reportDetails}
+                onChange={(e) => setReportDetails(e.target.value)}
+                placeholder="Ghi rõ thời điểm, sự việc xảy ra để Admin xem xét xử lý..."
+                className="w-full px-3 py-2 bg-white border border-rose-200 rounded-xl text-slate-900 outline-none"
+              />
+            </div>
+
+            {reportFeedback && (
+              <p className={`font-semibold ${reportFeedback.type === "success" ? "text-emerald-700" : "text-rose-700"}`}>
+                {reportFeedback.text}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsReportOpen(false)}
+                className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-600 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isSendingReport}
+                className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg cursor-pointer disabled:opacity-60"
+              >
+                {isSendingReport ? "Đang gửi..." : "Gửi báo cáo"}
+              </button>
+            </div>
+          </form>
+        )}
+
         {/* Nút cập nhật trạng thái nhanh */}
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500">Đổi trạng thái:</span>
             <select
@@ -215,12 +367,25 @@ export function BookingDetailModal({
               <option value="CANCELLED">CANCELLED (Hủy đơn)</option>
             </select>
           </div>
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer"
-          >
-            Đóng
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setReportFeedback(null);
+                setIsReportOpen((prev) => !prev);
+              }}
+              className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Flag className="w-3.5 h-3.5" />
+              <span>Báo cáo người dùng</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
         </div>
       </div>
     </div>

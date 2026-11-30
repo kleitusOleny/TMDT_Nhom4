@@ -55,6 +55,7 @@ export interface ServiceRecord {
 
 export interface BookingRecord {
   id: string; // CM-2026-001
+  customerId?: number;
   customerName: string;
   customerPhone: string;
   customerEmail?: string | null;

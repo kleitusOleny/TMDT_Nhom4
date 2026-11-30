@@ -107,6 +107,7 @@ export async function GET(req: NextRequest) {
 
       return {
         id: b.bookingCode,
+        customerId: b.customerId,
         customerName: b.customer.fullName || "Khách hàng",
         customerPhone: b.customer.phone || "---",
         customerEmail: b.customer.email,

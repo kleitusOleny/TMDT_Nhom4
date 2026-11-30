@@ -40,6 +40,7 @@ import {
   Tag,
   DollarSign,
   Maximize2,
+  Flag,
 } from "lucide-react";
 import { formatDateVN, formatDateTimeVN } from "@/src/lib/date-utils";
 
@@ -103,6 +104,10 @@ export default function CleanerPortalPage() {
   const [todayOnly, setTodayOnly] = useState(false);
   const [scheduleWeekOffset, setScheduleWeekOffset] = useState(0);
   const [quickUpdatingId, setQuickUpdatingId] = useState<number | null>(null);
+  const [isCleanerReportOpen, setIsCleanerReportOpen] = useState(false);
+  const [cleanerReportTitle, setCleanerReportTitle] = useState("Khách hàng bom lịch / Không liên lạc được");
+  const [cleanerReportDetails, setCleanerReportDetails] = useState("");
+  const [isSendingCleanerReport, setIsSendingCleanerReport] = useState(false);
   const [tasks, setTasks] = useState<CleanerTask[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -347,6 +352,39 @@ export default function CleanerPortalPage() {
       showToast("Lỗi kết nối khi cập nhật tiến độ", "error");
     } finally {
       setIsUpdatingProgress(false);
+    }
+  };
+
+  // Gửi báo cáo khách hàng từ đơn hàng đang xem
+  const handleSendCleanerReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTask || !cleanerReportDetails.trim() || isSendingCleanerReport) return;
+    setIsSendingCleanerReport(true);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "CUSTOMER",
+          title: cleanerReportTitle,
+          details: cleanerReportDetails.trim(),
+          bookingCode: selectedTask.bookingCode,
+          targetName: selectedTask.customer.fullName || "Khách hàng",
+          reportedUserId: selectedTask.customer.id,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast("Đã gửi báo cáo khách hàng thành công!", "success");
+        setCleanerReportDetails("");
+        setIsCleanerReportOpen(false);
+      } else {
+        showToast(data.message || "Không thể gửi báo cáo", "error");
+      }
+    } catch {
+      showToast("Lỗi kết nối khi gửi báo cáo", "error");
+    } finally {
+      setIsSendingCleanerReport(false);
     }
   };
 
@@ -1020,7 +1058,15 @@ export default function CleanerPortalPage() {
                     </p>
                   </div>
 
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsCleanerReportOpen(true)}
+                      className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 inline-flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Flag className="w-3.5 h-3.5" />
+                      <span>Báo cáo khách hàng</span>
+                    </button>
                     <span
                       className={`px-3.5 py-1.5 rounded-full text-xs font-bold border ${
                         selectedTask.status === "COMPLETED"
@@ -1040,6 +1086,88 @@ export default function CleanerPortalPage() {
                     </span>
                   </div>
                 </div>
+
+                {isCleanerReportOpen && (
+                  <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-200 space-y-4">
+                      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                          <Flag className="w-4 h-4 text-rose-600" />
+                          Báo cáo khách hàng (Đơn #{selectedTask.bookingCode})
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setIsCleanerReportOpen(false)}
+                          className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+
+                      <form onSubmit={handleSendCleanerReport} className="space-y-3.5 text-xs">
+                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-700">
+                          Khách hàng: <strong>{selectedTask.customer.fullName || "Khách hàng"}</strong>{" "}
+                          {selectedTask.customer.phone ? `(${selectedTask.customer.phone})` : ""}
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Lý do báo cáo
+                          </label>
+                          <select
+                            value={cleanerReportTitle}
+                            onChange={(e) => setCleanerReportTitle(e.target.value)}
+                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                          >
+                            <option value="Khách hàng bom lịch / Không liên lạc được">
+                              Khách hàng bom lịch / Không liên lạc được
+                            </option>
+                            <option value="Sai địa chỉ / Điều kiện làm việc không an toàn">
+                              Sai địa chỉ / Điều kiện làm việc không an toàn
+                            </option>
+                            <option value="Thái độ thiếu tôn trọng / Quấy rối nhân viên">
+                              Thái độ thiếu tôn trọng / Quấy rối nhân viên
+                            </option>
+                            <option value="Khách yêu cầu làm ngoài phạm vi / Không thanh toán">
+                              Khách yêu cầu ngoài phạm vi / Không thanh toán
+                            </option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                            Mô tả chi tiết <span className="text-rose-500">*</span>
+                          </label>
+                          <textarea
+                            rows={3}
+                            required
+                            value={cleanerReportDetails}
+                            onChange={(e) => setCleanerReportDetails(e.target.value)}
+                            placeholder="Mô tả rõ tình huống sự cố tại địa chỉ khách hàng..."
+                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                          />
+                        </div>
+
+                        <div className="pt-2 flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsCleanerReportOpen(false)}
+                            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={isSendingCleanerReport}
+                            className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold shadow-xs cursor-pointer disabled:opacity-60"
+                          >
+                            {isSendingCleanerReport ? "Đang gửi..." : "Gửi báo cáo"}
+                          </button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                )}
 
                 {/* KHỐI 1: THẺ THÔNG TIN ĐƠN HÀNG, ĐỊA CHỈ, THỜI GIAN VÀ CÁC GÓI DỊCH VỤ */}
                 <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
