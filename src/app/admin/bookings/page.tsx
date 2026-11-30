@@ -22,7 +22,13 @@ import {
   X,
   Loader2,
 } from "lucide-react";
-import { formatDateVN } from "@/src/lib/date-utils";
+import {
+  formatDateVN,
+  DATE_RANGE_PRESETS,
+  DateRangePresetKey,
+  getDateRangePreset,
+} from "@/src/lib/date-utils";
+import DateInputVN from "@/src/components/DateInputVN";
 
 interface CleanerOption {
   id: number;
@@ -45,6 +51,16 @@ export default function AdminBookingsPage() {
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [shopFilter, setShopFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [activePreset, setActivePreset] = useState<DateRangePresetKey | "CUSTOM">("ALL");
+
+  const handleSelectPreset = (key: DateRangePresetKey) => {
+    const range = getDateRangePreset(key);
+    setFromDate(range.from);
+    setToDate(range.to);
+    setActivePreset(key);
+  };
 
   const [sortField, setSortField] = useState<string>("time");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
@@ -115,18 +131,19 @@ export default function AdminBookingsPage() {
 
   const fetchBookings = async () => {
     try {
-      let shopParam = "";
+      const params = new URLSearchParams();
+      params.set("status", statusFilter);
+      params.set("paymentMethod", paymentFilter);
+      params.set("q", searchQuery);
       if (viewMode === "SELLER" && selectedSellerId) {
-        shopParam = `&sellerId=${selectedSellerId}`;
+        params.set("sellerId", String(selectedSellerId));
       } else if (shopFilter !== "ALL") {
-        shopParam = `&sellerId=${shopFilter}`;
+        params.set("sellerId", shopFilter);
       }
+      if (fromDate) params.set("fromDate", fromDate);
+      if (toDate) params.set("toDate", toDate);
 
-      const res = await fetch(
-        `/api/admin/bookings?status=${statusFilter}&paymentMethod=${paymentFilter}&q=${encodeURIComponent(
-          searchQuery
-        )}${shopParam}`
-      );
+      const res = await fetch(`/api/admin/bookings?${params.toString()}`);
       const json = await res.json();
       if (json.success) setBookingsList(json.bookings || []);
     } catch (e) {
@@ -172,7 +189,7 @@ export default function AdminBookingsPage() {
       fetchBookings();
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [viewMode, selectedSellerId, statusFilter, paymentFilter, shopFilter, searchQuery]);
+  }, [viewMode, selectedSellerId, statusFilter, paymentFilter, shopFilter, searchQuery, fromDate, toDate]);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -316,56 +333,118 @@ export default function AdminBookingsPage() {
       </div>
 
       {/* Thanh tìm kiếm & bộ lọc */}
-      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo mã đơn, khách hàng, số điện thoại, địa chỉ hoặc dịch vụ..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-blue-600 transition"
-          />
-        </div>
+      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm theo mã đơn, khách hàng, số điện thoại, địa chỉ hoặc dịch vụ..."
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-blue-600 transition"
+            />
+          </div>
 
-        {viewMode === "ADMIN" && (
+          {viewMode === "ADMIN" && (
+            <select
+              value={shopFilter}
+              onChange={(e) => setShopFilter(e.target.value)}
+              className="bg-slate-50 border border-slate-200 text-xs font-semibold py-2 px-3 rounded-xl text-slate-700 outline-none cursor-pointer"
+            >
+              <option value="ALL">Tất cả gian hàng đối tác</option>
+              {shopsList.map((shop) => (
+                <option key={shop.id} value={shop.id}>
+                  🏢 {shop.name}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
-            value={shopFilter}
-            onChange={(e) => setShopFilter(e.target.value)}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
             className="bg-slate-50 border border-slate-200 text-xs font-semibold py-2 px-3 rounded-xl text-slate-700 outline-none cursor-pointer"
           >
-            <option value="ALL">Tất cả gian hàng đối tác</option>
-            {shopsList.map((shop) => (
-              <option key={shop.id} value={shop.id}>
-                🏢 {shop.name}
-              </option>
-            ))}
+            <option value="ALL">Tất cả trạng thái</option>
+            <option value="PENDING">Chờ xác nhận (PENDING)</option>
+            <option value="CONFIRMED">Đã xác nhận / Phân công (CONFIRMED)</option>
+            <option value="IN_PROGRESS">Đang dọn dẹp (IN_PROGRESS)</option>
+            <option value="COMPLETED">Đã hoàn thành (COMPLETED)</option>
+            <option value="CANCELLED">Đã hủy đơn (CANCELLED)</option>
           </select>
-        )}
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="bg-slate-50 border border-slate-200 text-xs font-semibold py-2 px-3 rounded-xl text-slate-700 outline-none cursor-pointer"
-        >
-          <option value="ALL">Tất cả trạng thái</option>
-          <option value="PENDING">Chờ xác nhận (PENDING)</option>
-          <option value="CONFIRMED">Đã xác nhận / Phân công (CONFIRMED)</option>
-          <option value="IN_PROGRESS">Đang dọn dẹp (IN_PROGRESS)</option>
-          <option value="COMPLETED">Đã hoàn thành (COMPLETED)</option>
-          <option value="CANCELLED">Đã hủy đơn (CANCELLED)</option>
-        </select>
+          <select
+            value={paymentFilter}
+            onChange={(e) => setPaymentFilter(e.target.value)}
+            className="bg-slate-50 border border-slate-200 text-xs font-semibold py-2 px-3 rounded-xl text-slate-700 outline-none cursor-pointer"
+          >
+            <option value="ALL">Tất cả thanh toán</option>
+            <option value="CASH">Tiền mặt (COD)</option>
+            <option value="VNPAY">Cổng VNPAY</option>
+            <option value="CREDIT_CARD">Thẻ quốc tế</option>
+          </select>
+        </div>
 
-        <select
-          value={paymentFilter}
-          onChange={(e) => setPaymentFilter(e.target.value)}
-          className="bg-slate-50 border border-slate-200 text-xs font-semibold py-2 px-3 rounded-xl text-slate-700 outline-none cursor-pointer"
-        >
-          <option value="ALL">Tất cả thanh toán</option>
-          <option value="CASH">Tiền mặt (COD)</option>
-          <option value="VNPAY">Cổng VNPAY</option>
-          <option value="CREDIT_CARD">Thẻ quốc tế</option>
-        </select>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500 mr-1">Chọn nhanh:</span>
+            <button
+              type="button"
+              onClick={() => handleSelectPreset("ALL")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                activePreset === "ALL"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              Tất cả
+            </button>
+            {DATE_RANGE_PRESETS.map((preset) => (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => handleSelectPreset(preset.key)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                  activePreset === preset.key
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+              <span className="text-slate-500 font-medium whitespace-nowrap">Từ ngày:</span>
+              <div className="w-28">
+                <DateInputVN
+                  value={fromDate}
+                  onChange={(val) => {
+                    setFromDate(val);
+                    setActivePreset("CUSTOM");
+                  }}
+                  className="w-full bg-transparent font-semibold text-slate-800 outline-none"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+              <span className="text-slate-500 font-medium whitespace-nowrap">Đến ngày:</span>
+              <div className="w-28">
+                <DateInputVN
+                  value={toDate}
+                  onChange={(val) => {
+                    setToDate(val);
+                    setActivePreset("CUSTOM");
+                  }}
+                  className="w-full bg-transparent font-semibold text-slate-800 outline-none"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Bảng danh sách đơn hàng */}

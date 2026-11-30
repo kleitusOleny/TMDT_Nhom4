@@ -4,6 +4,11 @@ import React, { useState, useEffect } from "react";
 import { useAdmin } from "./layout";
 import DateInputVN from "@/src/components/DateInputVN";
 import {
+  DATE_RANGE_PRESETS,
+  DateRangePresetKey,
+  getDateRangePreset,
+} from "@/src/lib/date-utils";
+import {
   DollarSign,
   TrendingUp,
   CalendarCheck,
@@ -24,12 +29,18 @@ export default function AdminAnalyticsPage() {
   const { viewMode, selectedSellerId, shopsList, showToast } = useAdmin();
 
   // Bộ lọc thời gian (mặc định 7 ngày gần nhất)
-  const todayStr = new Date().toISOString().split("T")[0];
-  const defaultFromDate = new Date();
-  defaultFromDate.setDate(defaultFromDate.getDate() - 6);
-  const [fromDate, setFromDate] = useState(defaultFromDate.toISOString().split("T")[0]);
-  const [toDate, setToDate] = useState(todayStr);
+  const initialRange = getDateRangePreset("7D");
+  const [fromDate, setFromDate] = useState(initialRange.from);
+  const [toDate, setToDate] = useState(initialRange.to);
+  const [activePreset, setActivePreset] = useState<DateRangePresetKey | "CUSTOM">("7D");
   const [metricType, setMetricType] = useState<"revenue" | "orders">("revenue");
+
+  const handleSelectPreset = (key: Exclude<DateRangePresetKey, "ALL">) => {
+    const range = getDateRangePreset(key);
+    setFromDate(range.from);
+    setToDate(range.to);
+    setActivePreset(key);
+  };
 
   // State dữ liệu biểu đồ & KPIs
   const [columnData, setColumnData] = useState<ColumnDataPoint[]>([]);
@@ -104,44 +115,70 @@ export default function AdminAnalyticsPage() {
   return (
     <div className="space-y-8">
       {/* 1. THANH ĐIỀU KHIỂN BỘ LỌC THỜI GIAN */}
-      <div className="bg-white p-5 rounded-2xl shadow-xs border border-slate-200 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
-            <span className="text-slate-500 font-medium whitespace-nowrap">Từ ngày:</span>
-            <div className="w-32">
-              <DateInputVN
-                value={fromDate}
-                onChange={(val) => setFromDate(val)}
-                className="w-full bg-transparent font-semibold text-slate-800 outline-none"
-              />
+      <div className="bg-white p-5 rounded-2xl shadow-xs border border-slate-200 space-y-3.5">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <span className="text-slate-500 font-medium whitespace-nowrap">Từ ngày:</span>
+              <div className="w-32">
+                <DateInputVN
+                  value={fromDate}
+                  onChange={(val) => {
+                    setFromDate(val);
+                    setActivePreset("CUSTOM");
+                  }}
+                  className="w-full bg-transparent font-semibold text-slate-800 outline-none"
+                />
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
-            <span className="text-slate-500 font-medium whitespace-nowrap">Đến ngày:</span>
-            <div className="w-32">
-              <DateInputVN
-                value={toDate}
-                onChange={(val) => setToDate(val)}
-                className="w-full bg-transparent font-semibold text-slate-800 outline-none"
-              />
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <span className="text-slate-500 font-medium whitespace-nowrap">Đến ngày:</span>
+              <div className="w-32">
+                <DateInputVN
+                  value={toDate}
+                  onChange={(val) => {
+                    setToDate(val);
+                    setActivePreset("CUSTOM");
+                  }}
+                  className="w-full bg-transparent font-semibold text-slate-800 outline-none"
+                />
+              </div>
             </div>
+            <button
+              onClick={fetchAnalytics}
+              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap cursor-pointer"
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>Lọc dữ liệu</span>
+            </button>
           </div>
+
           <button
-            onClick={fetchAnalytics}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+            onClick={handleExportData}
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap cursor-pointer"
           >
-            <Filter className="w-3.5 h-3.5" />
-            <span>Lọc dữ liệu</span>
+            <Download className="w-3.5 h-3.5" />
+            <span>Xuất báo cáo CSV</span>
           </button>
         </div>
 
-        <button
-          onClick={handleExportData}
-          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Xuất báo cáo CSV</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-100">
+          <span className="text-xs font-semibold text-slate-500 mr-1">Chọn nhanh:</span>
+          {DATE_RANGE_PRESETS.map((preset) => (
+            <button
+              key={preset.key}
+              type="button"
+              onClick={() => handleSelectPreset(preset.key)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                activePreset === preset.key
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 2. HÀNG 4 THẺ KPI METRICS */}
