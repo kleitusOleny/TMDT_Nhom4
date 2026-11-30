@@ -103,11 +103,119 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
+    const employeeIdParam = searchParams.get("id");
     const shopIdParam = searchParams.get("shopId");
     const requestedShopId = shopIdParam && shopIdParam !== "ALL" ? Number(shopIdParam) : null;
     const roleFilter = searchParams.get("role");
     const query = searchParams.get("q")?.trim();
     const available = searchParams.get("available") === "true";
+
+    // Xem chi tiết 1 nhân viên (kèm danh sách đơn hàng và đánh giá của nhân viên đó)
+    if (employeeIdParam) {
+      const empId = Number(employeeIdParam);
+      if (isNaN(empId) || empId <= 0) {
+        return NextResponse.json({ success: false, message: "ID nhân viên không hợp lệ" }, { status: 400 });
+      }
+
+      const emp = await prisma.user.findUnique({
+        where: { id: empId },
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          phone: true,
+          role: true,
+          isActive: true,
+          shopId: true,
+          createdAt: true,
+          shop: { select: { id: true, name: true } },
+          cleanerBookings: {
+            orderBy: { scheduledDate: "desc" },
+            include: {
+              service: { select: { id: true, title: true } },
+              customer: { select: { id: true, fullName: true, phone: true } },
+              review: {
+                select: {
+                  id: true,
+                  rating: true,
+                  comment: true,
+                  images: true,
+                  aspectSentiments: true,
+                  createdAt: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!emp) {
+        return NextResponse.json({ success: false, message: "Không tìm thấy nhân viên" }, { status: 404 });
+      }
+
+      const detailScope = resolveAllowedShopId(actor, emp.shopId);
+      if (!detailScope.allowed) {
+        return NextResponse.json(
+          { success: false, message: "Bạn không có quyền xem thông tin nhân viên của công ty khác" },
+          { status: 403 }
+        );
+      }
+
+      const bookings = emp.cleanerBookings.map((b) => ({
+        id: b.id,
+        bookingCode: b.bookingCode,
+        scheduledDate: b.scheduledDate.toISOString(),
+        address: b.address,
+        totalPrice: Number(b.totalPrice),
+        status: b.status,
+        serviceTitle: b.service.title,
+        customerName: b.customer.fullName || "Khách hàng",
+        customerPhone: b.customer.phone || "---",
+        hasReview: Boolean(b.review),
+      }));
+
+      const reviews = emp.cleanerBookings
+        .filter((b) => b.review !== null)
+        .map((b) => ({
+          id: b.review!.id,
+          bookingCode: b.bookingCode,
+          serviceTitle: b.service.title,
+          customerName: b.customer.fullName || "Khách hàng",
+          rating: b.review!.rating,
+          comment: b.review!.comment || "Đánh giá không có lời bình",
+          aspectSentiments: Array.isArray(b.review!.aspectSentiments) ? b.review!.aspectSentiments : [],
+          createdAt: b.review!.createdAt.toISOString(),
+        }));
+
+      const completedJobs = bookings.filter((b) => b.status === "COMPLETED").length;
+      const avgRating =
+        reviews.length > 0
+          ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1))
+          : 0;
+
+      return NextResponse.json({
+        success: true,
+        detail: {
+          id: emp.id,
+          fullName: emp.fullName || "Chưa đặt tên",
+          email: emp.email,
+          phone: emp.phone,
+          role: emp.role,
+          isActive: emp.isActive,
+          shopId: emp.shopId,
+          shopName: emp.shop?.name || "---",
+          createdAt: emp.createdAt.toISOString().split("T")[0],
+          stats: {
+            totalJobs: bookings.length,
+            completedJobs,
+            totalReviews: reviews.length,
+            averageRating: avgRating,
+          },
+          bookings,
+          reviews,
+        },
+      });
+    }
 
     // Lấy danh sách nhân viên tự do (chưa thuộc công ty nào) để thêm vào công ty
     if (available) {
