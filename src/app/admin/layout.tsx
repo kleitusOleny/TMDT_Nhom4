@@ -23,6 +23,7 @@ import {
   AlertTriangle,
   TicketPercent,
   UserCheck,
+  CalendarDays,
 } from "lucide-react";
 
 interface CurrentUser {
@@ -214,6 +215,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (pathname.startsWith("/admin/bookings")) {
       return viewMode === "ADMIN" ? "Quản lý Lịch hẹn & Đơn đặt dịch vụ" : "Đơn hàng nhận việc";
     }
+    if (pathname.startsWith("/admin/schedule")) {
+      return "Quản lý Lịch làm việc Trực quan";
+    }
     if (pathname.startsWith("/admin/finance")) {
       return viewMode === "ADMIN" ? "Báo cáo Tài chính & Hoa hồng 15%" : "Ví doanh thu & Rút tiền";
     }
@@ -271,6 +275,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       icon: CalendarCheck,
       adminOnly: false,
       isActive: pathname.startsWith("/admin/bookings"),
+    },
+    {
+      label: "Lịch làm việc trực quan",
+      href: "/admin/schedule",
+      icon: CalendarDays,
+      adminOnly: false,
+      isActive: pathname.startsWith("/admin/schedule"),
     },
     {
       label: isProviderOnly || viewMode === "SELLER" ? "Ví & Rút tiền" : "Tài chính & Hoa hồng",

@@ -32,6 +32,7 @@ import {
   Navigation,
   ArrowLeft,
   UploadCloud,
+  ChevronLeft,
   ChevronRight,
   Layers,
   Calculator,
@@ -94,9 +95,12 @@ interface Stats {
 export default function CleanerPortalPage() {
   const router = useRouter();
 
-  const [activeSidebar, setActiveSidebar] = useState<"list" | "progress" | "history">("list");
+  const [activeSidebar, setActiveSidebar] = useState<"list" | "progress" | "history" | "schedule">("list");
   
   const [currentTab, setCurrentTab] = useState<"NEW" | "ACCEPTED" | "IN_PROGRESS" | "COMPLETED">("NEW");
+  const [todayOnly, setTodayOnly] = useState(false);
+  const [scheduleWeekOffset, setScheduleWeekOffset] = useState(0);
+  const [quickUpdatingId, setQuickUpdatingId] = useState<number | null>(null);
   const [tasks, setTasks] = useState<CleanerTask[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -344,6 +348,38 @@ export default function CleanerPortalPage() {
     }
   };
 
+  // Cập nhật nhanh trạng thái trực tiếp từ danh sách đơn
+  const handleQuickStatusChange = async (task: CleanerTask, newStatus: "CONFIRMED" | "IN_PROGRESS") => {
+    if (quickUpdatingId) return;
+    setQuickUpdatingId(task.id);
+    try {
+      const res = await fetch("/api/cleaner/tasks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingId: task.id,
+          status: newStatus,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(
+          newStatus === "CONFIRMED"
+            ? `Đã nhận đơn #${task.bookingCode}!`
+            : `Đã bắt đầu thực hiện đơn #${task.bookingCode}!`,
+          "success"
+        );
+        await fetchTasks();
+      } else {
+        showToast(data.message || "Không thể cập nhật trạng thái", "error");
+      }
+    } catch {
+      showToast("Lỗi kết nối máy chủ", "error");
+    } finally {
+      setQuickUpdatingId(null);
+    }
+  };
+
   // Đăng xuất
   const handleLogout = async () => {
     try {
@@ -355,6 +391,21 @@ export default function CleanerPortalPage() {
     }
   };
 
+  const todayDateStr = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+
+  const isTaskToday = (iso: string) => {
+    const d = new Date(iso);
+    const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return s === todayDateStr;
+  };
+
+  const todayTasksCount = tasks.filter(
+    (t) => t.status !== "CANCELLED" && isTaskToday(t.scheduledDate)
+  ).length;
+
   // Lọc dữ liệu theo tab và tìm kiếm
   const filteredTasks = tasks.filter((t) => {
     if (currentTab === "NEW") {
@@ -365,6 +416,10 @@ export default function CleanerPortalPage() {
       if (t.status !== "IN_PROGRESS") return false;
     } else if (currentTab === "COMPLETED") {
       if (t.status !== "COMPLETED") return false;
+    }
+
+    if (todayOnly && !isTaskToday(t.scheduledDate)) {
+      return false;
     }
 
     if (areaFilter !== "all") {
@@ -525,6 +580,28 @@ export default function CleanerPortalPage() {
               {countNew > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white shadow-2xs">
                   {countNew}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSidebar("schedule");
+              }}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeSidebar === "schedule"
+                  ? "bg-blue-50 text-blue-700"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Calendar className="w-4 h-4 text-blue-600" />
+                <span>Lịch làm việc tuần</span>
+              </div>
+              {todayTasksCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                  {todayTasksCount} hôm nay
                 </span>
               )}
             </button>
@@ -1121,18 +1198,200 @@ export default function CleanerPortalPage() {
                   </div>
                 </div>
               </div>
+            ) : activeSidebar === "schedule" ? (
+              /* ============================================================== */
+              /* GIAO DIỆN C: LỊCH LÀM VIỆC TUẦN TRỰC QUAN CHO NGƯỜI DỌN DẸP */
+              /* ============================================================== */
+              <div className="space-y-6 animate-in fade-in duration-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                      <Calendar className="w-6 h-6 text-blue-600" />
+                      Lịch làm việc trong tuần
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                      Theo dõi lịch hẹn theo từng ngày để sắp xếp di chuyển thuận tiện và đúng giờ.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setScheduleWeekOffset((w) => w - 1)}
+                      className="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-700 cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleWeekOffset(0)}
+                      className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold cursor-pointer"
+                    >
+                      Tuần này
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScheduleWeekOffset((w) => w + 1)}
+                      className="p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-700 cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {(() => {
+                  const now = new Date();
+                  now.setHours(0, 0, 0, 0);
+                  const day = now.getDay();
+                  const monday = new Date(now);
+                  monday.setDate(now.getDate() + (day === 0 ? -6 : 1 - day) + scheduleWeekOffset * 7);
+                  const dayLabels = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"];
+
+                  return (
+                    <div className="space-y-3">
+                      {Array.from({ length: 7 }).map((_, idx) => {
+                        const d = new Date(monday);
+                        d.setDate(monday.getDate() + idx);
+                        const dIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+                          d.getDate()
+                        ).padStart(2, "0")}`;
+                        const isToday = dIso === todayDateStr;
+                        const dayJobs = tasks
+                          .filter((t) => {
+                            if (t.status === "CANCELLED") return false;
+                            const td = new Date(t.scheduledDate);
+                            const tIso = `${td.getFullYear()}-${String(td.getMonth() + 1).padStart(2, "0")}-${String(
+                              td.getDate()
+                            ).padStart(2, "0")}`;
+                            return tIso === dIso;
+                          })
+                          .sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+
+                        return (
+                          <div
+                            key={dIso}
+                            className={`rounded-2xl border p-4 transition ${
+                              isToday ? "bg-blue-50/40 border-blue-300" : "bg-white border-slate-200/80"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between mb-2.5">
+                              <div className="flex items-center gap-2">
+                                <span className={`text-sm font-bold ${isToday ? "text-blue-700" : "text-slate-900"}`}>
+                                  {dayLabels[idx]} — {formatDateVN(d)}
+                                </span>
+                                {isToday && (
+                                  <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">
+                                    Hôm nay
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-xs font-semibold text-slate-500">{dayJobs.length} ca làm</span>
+                            </div>
+
+                            {dayJobs.length === 0 ? (
+                              <p className="text-xs text-slate-400 italic">Không có ca làm việc trong ngày này.</p>
+                            ) : (
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {dayJobs.map((job) => (
+                                  <div
+                                    key={job.id}
+                                    className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 shadow-2xs"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
+                                        {formatDateTimeVN(job.scheduledDate)}
+                                      </span>
+                                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                        {job.status}
+                                      </span>
+                                    </div>
+                                    <div className="font-bold text-xs text-slate-900">{job.service.title}</div>
+                                    <div className="text-[11px] text-slate-600">
+                                      KH: <strong>{job.customer.fullName || "Khách hàng"}</strong>
+                                      {job.customer.phone ? ` (${job.customer.phone})` : ""}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 truncate">📍 {job.address}</div>
+                                    <div className="pt-1.5 flex items-center gap-2">
+                                      {job.customer.phone && (
+                                        <a
+                                          href={`tel:${job.customer.phone}`}
+                                          className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1"
+                                        >
+                                          <Phone className="w-3 h-3" />
+                                          Gọi
+                                        </a>
+                                      )}
+                                      <a
+                                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1"
+                                      >
+                                        <Navigation className="w-3 h-3" />
+                                        Chỉ đường
+                                      </a>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenDetail(job)}
+                                        className="ml-auto px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold cursor-pointer"
+                                      >
+                                        Chi tiết
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
             ) : (
               /* ============================================================== */
-              /* GIAO DIỆN B: DANH SÁCH YÊU CẦU ĐẶT LỊCH (CHỈ CÓ NÚT XEM CHI TIẾT ĐƠN) */
+              /* GIAO DIỆN B: DANH SÁCH YÊU CẦU ĐẶT LỊCH */
               /* ============================================================== */
               <div className="space-y-6">
-                <div>
-                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                    Danh sách yêu cầu đặt lịch dọn dẹp
-                  </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Nhận các đơn vệ sinh mới trong khu vực của bạn hoặc theo dõi lịch trình đã cam kết thực hiện.
-                  </p>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                      Danh sách yêu cầu đặt lịch dọn dẹp
+                    </h1>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                      Nhận các đơn vệ sinh mới trong khu vực của bạn hoặc theo dõi lịch trình đã cam kết thực hiện.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSidebar("schedule")}
+                    className="px-4 py-2 bg-white border border-slate-200 hover:border-blue-400 text-slate-800 rounded-xl text-xs font-bold inline-flex items-center gap-2 shadow-2xs cursor-pointer self-start sm:self-auto"
+                  >
+                    <Calendar className="w-4 h-4 text-blue-600" />
+                    <span>Mở lịch tuần ({todayTasksCount} việc hôm nay)</span>
+                  </button>
+                </div>
+
+                {/* THẺ TÓM TẮT NHANH CHO NGƯỜI DỌN DẸP */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+                    <div className="text-[11px] font-semibold text-slate-500">Lịch hôm nay</div>
+                    <div className="text-xl font-black text-blue-600 mt-0.5">{todayTasksCount} ca</div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+                    <div className="text-[11px] font-semibold text-slate-500">Đơn mới chờ nhận</div>
+                    <div className="text-xl font-black text-amber-600 mt-0.5">{countNew} đơn</div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+                    <div className="text-[11px] font-semibold text-slate-500">Đang thực hiện</div>
+                    <div className="text-xl font-black text-indigo-600 mt-0.5">{countInProgress} đơn</div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+                    <div className="text-[11px] font-semibold text-slate-500">Tổng thu nhập</div>
+                    <div className="text-lg font-black text-emerald-600 mt-0.5 truncate">
+                      {new Intl.NumberFormat("vi-VN").format(stats?.totalIncome || 0)}đ
+                    </div>
+                  </div>
                 </div>
 
                 {/* HÀNG TAB CHỌN TRẠNG THÁI */}
@@ -1200,6 +1459,18 @@ export default function CleanerPortalPage() {
                       }`}
                     >
                       Tất cả khu vực
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTodayOnly(!todayOnly)}
+                      className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer inline-flex items-center gap-1 ${
+                        todayOnly
+                          ? "bg-amber-100 text-amber-800 border border-amber-300"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      <Calendar className="w-3 h-3" />
+                      <span>Hôm nay ({todayTasksCount})</span>
                     </button>
                     <button
                       type="button"
@@ -1327,7 +1598,7 @@ export default function CleanerPortalPage() {
                               <div className="text-slate-700 flex items-center gap-1.5">
                                 <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                                 <span>
-                                  <strong>Thời gian dọn dẹp:</strong> {formatDateVN(task.scheduledDate)}
+                                  <strong>Thời gian dọn dẹp:</strong> {formatDateTimeVN(task.scheduledDate)}
                                 </span>
                               </div>
                             </div>
@@ -1342,11 +1613,50 @@ export default function CleanerPortalPage() {
                         </div>
 
                         <div className="px-5 py-3.5 bg-slate-50/60 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                          <div className="text-slate-500 italic">
-                            Hình thức dọn dẹp: Mang theo dụng cụ chuyên dụng tiêu chuẩn CleanMate
+                          <div className="flex flex-wrap items-center gap-2">
+                            {task.customer.phone && (
+                              <a
+                                href={`tel:${task.customer.phone}`}
+                                className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl font-semibold inline-flex items-center gap-1.5 transition"
+                              >
+                                <Phone className="w-3.5 h-3.5" />
+                                <span>Gọi khách</span>
+                              </a>
+                            )}
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(task.address)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl font-semibold inline-flex items-center gap-1.5 transition"
+                            >
+                              <Navigation className="w-3.5 h-3.5 text-blue-600" />
+                              <span>Chỉ đường</span>
+                            </a>
                           </div>
 
-                          <div className="flex items-center gap-2 self-end sm:self-auto">
+                          <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+                            {task.status === "PENDING" && (
+                              <button
+                                type="button"
+                                disabled={quickUpdatingId === task.id}
+                                onClick={() => handleQuickStatusChange(task, "CONFIRMED")}
+                                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                              >
+                                <Check className="w-4 h-4" />
+                                <span>{quickUpdatingId === task.id ? "Đang nhận..." : "Nhận việc ngay"}</span>
+                              </button>
+                            )}
+                            {task.status === "CONFIRMED" && (
+                              <button
+                                type="button"
+                                disabled={quickUpdatingId === task.id}
+                                onClick={() => handleQuickStatusChange(task, "IN_PROGRESS")}
+                                className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                              >
+                                <Clock className="w-4 h-4" />
+                                <span>{quickUpdatingId === task.id ? "Đang xử lý..." : "Bắt đầu làm"}</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleOpenDetail(task)}

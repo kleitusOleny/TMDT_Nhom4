@@ -30,7 +30,23 @@ import {
   Tag,
   Ticket,
   Gift,
+  UserCheck,
+  Star,
+  Sparkles,
 } from "lucide-react";
+
+interface CheckoutCleanerOption {
+  id: number;
+  fullName: string;
+  phone: string | null;
+  shopId: number | null;
+  shopName: string;
+  completedJobs: number;
+  totalReviews: number;
+  averageRating: number;
+  busySlots: string[];
+  isBusyAtTime: boolean;
+}
 
 interface AddressItem {
   id: number;
@@ -105,6 +121,9 @@ export default function CheckoutPage() {
   });
   const [scheduledTime, setScheduledTime] = useState("09:00");
   const [customerNote, setCustomerNote] = useState("");
+  const [availableCleaners, setAvailableCleaners] = useState<CheckoutCleanerOption[]>([]);
+  const [loadingCleaners, setLoadingCleaners] = useState(false);
+  const [selectedCleanerId, setSelectedCleanerId] = useState<number | null>(null);
 
   // Payment method
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "VNPAY">("CASH");
@@ -132,6 +151,45 @@ export default function CheckoutPage() {
   const [isApplyingVoucher, setIsApplyingVoucher] = useState(false);
   const [availableVouchers, setAvailableVouchers] = useState<any[]>([]);
   const [showVoucherList, setShowVoucherList] = useState(false);
+
+  // Tải danh sách nhân viên thực hiện & lịch rảnh theo dịch vụ, ngày và giờ hẹn
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCleaners() {
+      if (cartItems.length === 0) {
+        setAvailableCleaners([]);
+        return;
+      }
+      setLoadingCleaners(true);
+      try {
+        const serviceIds = Array.from(new Set(cartItems.map((c) => c.serviceId))).join(",");
+        const res = await fetch(
+          `/api/checkout/cleaners?serviceIds=${encodeURIComponent(serviceIds)}&date=${encodeURIComponent(
+            scheduledDate
+          )}&time=${encodeURIComponent(scheduledTime)}`
+        );
+        const data = await res.json();
+        if (!cancelled && data.success) {
+          const list: CheckoutCleanerOption[] = data.cleaners || [];
+          setAvailableCleaners(list);
+          // Nếu nhân viên đang chọn không còn nằm trong danh sách hoặc bận giờ mới -> reset về tự phân phối
+          setSelectedCleanerId((prev) => {
+            if (!prev) return null;
+            const found = list.find((c) => c.id === prev);
+            return found && !found.isBusyAtTime ? prev : null;
+          });
+        }
+      } catch (err) {
+        console.warn("Lỗi tải danh sách nhân viên:", err);
+      } finally {
+        if (!cancelled) setLoadingCleaners(false);
+      }
+    }
+    loadCleaners();
+    return () => {
+      cancelled = true;
+    };
+  }, [cartItems, scheduledDate, scheduledTime]);
 
   // Lưu bảng giá các gói của từng dịch vụ để hiển thị trực tiếp trên giao diện
   const [servicePricingMap, setServicePricingMap] = useState<Record<number, { id: string; title: string; sub: string; price: number; unit: string }[]>>({});
@@ -452,6 +510,7 @@ export default function CheckoutPage() {
         paymentMethod,
         customerNote,
         voucherCode: appliedVoucher ? appliedVoucher.code : undefined,
+        cleanerId: selectedCleanerId,
       };
 
       const res = await fetch("/api/checkout", {
@@ -881,6 +940,109 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
+              {/* CHỌN NHÂN VIÊN THỰC HIỆN (TÙY CHỌN) */}
+              <div className="pt-2 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                    Chọn nhân viên thực hiện (Tùy chọn)
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    {availableCleaners.length} nhân viên của công ty
+                  </span>
+                </div>
+
+                {/* Mặc định: Để công ty tự phân phối */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedCleanerId(null)}
+                  className={`w-full text-left p-3.5 rounded-2xl border-2 transition flex items-center justify-between gap-3 cursor-pointer ${
+                    selectedCleanerId === null
+                      ? "border-blue-600 bg-blue-50/60"
+                      : "border-slate-200 hover:border-slate-300 bg-white"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-slate-900">
+                        Để công ty tự phân phối nhân viên phù hợp nhất
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        Công ty sẽ điều phối nhân viên rảnh lịch gần khu vực của bạn
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                      selectedCleanerId === null ? "border-blue-600" : "border-slate-300"
+                    }`}
+                  >
+                    {selectedCleanerId === null && <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />}
+                  </div>
+                </button>
+
+                {/* Danh sách nhân viên của công ty */}
+                {loadingCleaners ? (
+                  <div className="py-3 text-xs text-slate-400 flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                    <span>Đang kiểm tra lịch rảnh của nhân viên...</span>
+                  </div>
+                ) : availableCleaners.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-1">
+                    {availableCleaners.map((cl) => {
+                      const isSelected = selectedCleanerId === cl.id;
+                      return (
+                        <button
+                          key={cl.id}
+                          type="button"
+                          disabled={cl.isBusyAtTime}
+                          onClick={() => setSelectedCleanerId(cl.id)}
+                          className={`text-left p-3 rounded-2xl border-2 transition flex items-start gap-2.5 ${
+                            cl.isBusyAtTime
+                              ? "border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed"
+                              : isSelected
+                                ? "border-blue-600 bg-blue-50/50 cursor-pointer"
+                                : "border-slate-200 hover:border-blue-300 bg-white cursor-pointer"
+                          }`}
+                        >
+                          <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0">
+                            {cl.fullName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-bold text-slate-900 truncate">
+                                {cl.fullName}
+                              </span>
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-600 shrink-0">
+                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                {cl.averageRating}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                              {cl.shopName} • {cl.completedJobs} đơn xong
+                            </div>
+                            <div className="mt-1">
+                              {cl.isBusyAtTime ? (
+                                <span className="inline-block px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[10px] font-semibold">
+                                  Bận khung giờ {scheduledTime}
+                                </span>
+                              ) : (
+                                <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                                  Rảnh lúc {scheduledTime}
+                                  {cl.busySlots.length > 0 ? ` (Đã có lịch: ${cl.busySlots.join(", ")})` : ""}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
                   Ghi chú cho nhân viên (tùy chọn)
@@ -1124,6 +1286,15 @@ export default function CheckoutPage() {
                 <div className="flex justify-between">
                   <span>Thời gian thực hiện</span>
                   <span className="font-semibold text-slate-900">{formatDateVN(scheduledDate)} ({scheduledTime})</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Nhân viên thực hiện</span>
+                  <span className="font-semibold text-blue-600 flex items-center gap-1">
+                    <UserCheck className="w-3.5 h-3.5" />
+                    {selectedCleanerId
+                      ? availableCleaners.find((c) => c.id === selectedCleanerId)?.fullName || "Đã chọn"
+                      : "Công ty tự phân phối"}
+                  </span>
                 </div>
               </div>
 

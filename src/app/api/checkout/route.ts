@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
       paymentMethod = "CASH", // Chỉ hỗ trợ CASH hoặc VNPAY
       customerNote,
       voucherCode,
+      cleanerId,
     } = body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -125,15 +126,42 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Kiểm tra nhân viên được khách hàng chọn (nếu có)
+    let requestedCleaner: { id: number; shopId: number | null; fullName: string | null } | null = null;
+    if (cleanerId !== undefined && cleanerId !== null && cleanerId !== "") {
+      const parsedCleanerId = Number(cleanerId);
+      if (!isNaN(parsedCleanerId) && parsedCleanerId > 0) {
+        requestedCleaner = await prisma.user.findUnique({
+          where: { id: parsedCleanerId },
+          select: { id: true, shopId: true, fullName: true },
+        });
+      }
+    }
+
     // Tạo booking cho từng dịch vụ được đặt
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const service = await prisma.dichVu.findUnique({
         where: { id: Number(item.serviceId) },
-        select: { id: true, title: true, priceStart: true },
+        select: { id: true, title: true, priceStart: true, shopId: true },
       });
 
       if (!service) continue;
+
+      // Chỉ gắn cleanerId nếu nhân viên thuộc đúng công ty cung cấp dịch vụ này
+      const itemCleanerId = Number(item.cleanerId);
+      let assignedCleanerId: number | null = null;
+      if (!isNaN(itemCleanerId) && itemCleanerId > 0) {
+        const itemCleaner = await prisma.user.findUnique({
+          where: { id: itemCleanerId },
+          select: { id: true, shopId: true },
+        });
+        if (itemCleaner && itemCleaner.shopId === service.shopId) {
+          assignedCleanerId = itemCleaner.id;
+        }
+      } else if (requestedCleaner && requestedCleaner.shopId === service.shopId) {
+        assignedCleanerId = requestedCleaner.id;
+      }
 
       const qty = Math.max(1, Number(item.quantity) || 1);
       const unitPrice = item.price ? Number(item.price) : Number(service.priceStart);
@@ -165,6 +193,7 @@ export async function POST(req: NextRequest) {
           totalPrice,
           status: BookingStatus.PENDING,
           customerId: userId,
+          cleanerId: assignedCleanerId,
           serviceId: service.id,
           payment: {
             create: {
