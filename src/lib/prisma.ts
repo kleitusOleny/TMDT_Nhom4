@@ -24,8 +24,10 @@ export const prisma =
   globalForPrisma.prisma &&
   (globalForPrisma.prisma as unknown as Record<string, unknown>).userAddress &&
   (globalForPrisma.prisma as unknown as Record<string, unknown>).withdrawalRequest &&
-  ((globalForPrisma.prisma as unknown as { _runtimeDataModel?: { models?: { User?: { fields?: { name: string }[] } } } })
-    ._runtimeDataModel?.models?.User?.fields?.some((f) => f.name === "shopId"))
+  ((globalForPrisma.prisma as unknown as { _runtimeDataModel?: { models?: { User?: { fields?: { name: string }[] }; Conversation?: { fields?: { name: string }[] } } } })
+    ._runtimeDataModel?.models?.User?.fields?.some((f) => f.name === "shopId")) &&
+  ((globalForPrisma.prisma as unknown as { _runtimeDataModel?: { models?: { Conversation?: { fields?: { name: string }[] } } } })
+    ._runtimeDataModel?.models?.Conversation?.fields?.some((f) => f.name === "reportId"))
     ? globalForPrisma.prisma
     : createPrismaClient();
 

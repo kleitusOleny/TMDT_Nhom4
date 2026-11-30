@@ -21,6 +21,7 @@ import {
   Star,
   Store,
   ShoppingCart,
+  MessageSquare,
 } from "lucide-react";
 import { useSession, signOut as nextAuthSignOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -451,6 +452,15 @@ export default function Header({ currentPath = "/", showSearchOrBooking = true }
                       >
                         <UserIcon className="w-4 h-4 text-blue-600" />
                         Thông tin cá nhân
+                      </Link>
+
+                      <Link
+                        href="/chat"
+                        onClick={() => setIsDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition"
+                      >
+                        <MessageSquare className="w-4 h-4 text-blue-600" />
+                        Tin nhắn
                       </Link>
 
                       {(currentUser.role === "ADMIN" || currentUser.role === "STAFF") && (

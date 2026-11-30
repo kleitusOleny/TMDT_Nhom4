@@ -230,6 +230,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (pathname.startsWith("/admin/reports")) {
       return "Quản lý Báo cáo Vi phạm & Sự cố giao hàng";
     }
+    if (pathname.startsWith("/admin/chat")) {
+      return "Trung tâm Tin nhắn";
+    }
     return isProviderOnly ? "Kênh Quản Trị Gian Hàng Đối Tác" : "Quản Trị Hệ Thống CleanMate";
   };
 
@@ -310,6 +313,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       icon: AlertTriangle,
       adminOnly: true,
       isActive: pathname.startsWith("/admin/reports"),
+    },
+    {
+      label: "Tin nhắn",
+      href: "/admin/chat",
+      icon: MessageSquare,
+      adminOnly: false,
+      isActive: pathname.startsWith("/admin/chat"),
     },
   ];
 

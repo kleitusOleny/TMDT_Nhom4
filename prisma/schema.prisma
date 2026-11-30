@@ -369,6 +369,8 @@ model Report {
   
   reportedShopId Int?
   reportedShop   Shop?        @relation(fields: [reportedShopId], references: [id])
+
+  conversations  Conversation[]
   
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -438,16 +440,23 @@ model Ticket {
 
 // ----------------- CHAT REAL-TIME -----------------
 model Conversation {
-  id        Int       @id @default(autoincrement())
+  id           Int       @id @default(autoincrement())
   
-  bookingId Int?      @unique
-  booking   Booking?  @relation(fields: [bookingId], references: [id])
+  bookingId    Int?      @unique
+  booking      Booking?  @relation(fields: [bookingId], references: [id])
+
+  reportId     Int?
+  report       Report?   @relation(fields: [reportId], references: [id])
+
+  contextLabel String?   @db.VarChar(255)
   
-  participants User[] @relation("UserConversations")
+  participants User[]    @relation("UserConversations")
   messages     Message[]
   
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([reportId])
 }
 
 model Message {
