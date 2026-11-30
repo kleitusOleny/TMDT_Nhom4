@@ -54,6 +54,7 @@ interface FilterSidebarProps {
   onSelectShop: (shop: string) => void;
   onChangeMinPrice: (val: string) => void;
   onChangeMaxPrice: (val: string) => void;
+  onSelectPriceRange: (min: string, max: string) => void;
   onSelectRating: (val: number) => void;
   onReset: () => void;
 }
@@ -96,6 +97,7 @@ function FilterSidebar({
   onSelectShop,
   onChangeMinPrice,
   onChangeMaxPrice,
+  onSelectPriceRange,
   onSelectRating,
   onReset,
 }: FilterSidebarProps) {
@@ -273,10 +275,7 @@ function FilterSidebar({
             <button
               key={idx}
               type="button"
-              onClick={() => {
-                onChangeMinPrice(preset.min);
-                onChangeMaxPrice(preset.max);
-              }}
+              onClick={() => onSelectPriceRange(preset.min, preset.max)}
               className="text-[11px] py-1.5 px-1 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-600 hover:text-blue-600 rounded-lg transition font-medium cursor-pointer text-center"
             >
               {preset.label}
@@ -357,6 +356,17 @@ function ServiceListContent() {
   // Mobile drawer filter toggle
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
+  // Đồng bộ state khi URL searchParams thay đổi (vd: từ Header, Footer hoặc Back/Forward)
+  useEffect(() => {
+    setSearch(searchParams.get("search") || "");
+    setSelectedCategory(searchParams.get("category") || "all");
+    setSelectedShop(searchParams.get("shop") || "all");
+    setMinPrice(searchParams.get("minPrice") || "");
+    setMaxPrice(searchParams.get("maxPrice") || "");
+    setSelectedRating(searchParams.get("rating") ? Number(searchParams.get("rating")) : 0);
+    setSortBy(searchParams.get("sortBy") || "newest");
+  }, [searchParams]);
+
   // Fetch dữ liệu từ API mỗi khi bộ lọc thay đổi
   useEffect(() => {
     let isCancelled = false;
@@ -375,7 +385,9 @@ function ServiceListContent() {
         if (selectedRating > 0) params.set("rating", String(selectedRating));
         if (sortBy) params.set("sortBy", sortBy);
 
-        const res = await fetch(`/api/dich-vu?${params.toString()}`);
+        const res = await fetch(`/api/dich-vu?${params.toString()}`, {
+          cache: "no-store",
+        });
         const json = await res.json();
 
         if (!res.ok || !json.success) {
@@ -654,6 +666,11 @@ function ServiceListContent() {
                 setMaxPrice(val);
                 updateQueryUrl({ maxPrice: val });
               }}
+              onSelectPriceRange={(min, max) => {
+                setMinPrice(min);
+                setMaxPrice(max);
+                updateQueryUrl({ minPrice: min, maxPrice: max });
+              }}
               onSelectRating={(val) => {
                 setSelectedRating(val);
                 updateQueryUrl({ rating: val });
@@ -820,6 +837,11 @@ function ServiceListContent() {
                 onChangeMaxPrice={(val) => {
                   setMaxPrice(val);
                   updateQueryUrl({ maxPrice: val });
+                }}
+                onSelectPriceRange={(min, max) => {
+                  setMinPrice(min);
+                  setMaxPrice(max);
+                  updateQueryUrl({ minPrice: min, maxPrice: max });
                 }}
                 onSelectRating={(val) => {
                   setSelectedRating(val);
