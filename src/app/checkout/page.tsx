@@ -106,7 +106,10 @@ export default function CheckoutPage() {
   const [newReceiverName, setNewReceiverName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [newDetailAddress, setNewDetailAddress] = useState("");
-  const [newCity, setNewCity] = useState("Hà Nội");
+  const [newWard, setNewWard] = useState("");
+  const [newDistrict, setNewDistrict] = useState("");
+  const [newProvince, setNewProvince] = useState("");
+  const [newIsDefaultAddress, setNewIsDefaultAddress] = useState(false);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
 
   // Cart / Items to checkout
@@ -363,7 +366,7 @@ export default function CheckoutPage() {
   // Xử lý thêm địa chỉ mới
   const handleAddNewAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newReceiverName || !newPhone || !newDetailAddress) {
+    if (!newReceiverName.trim() || !newPhone.trim() || !newDetailAddress.trim()) {
       alert("Vui lòng điền đủ họ tên, số điện thoại và địa chỉ chi tiết");
       return;
     }
@@ -374,19 +377,26 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          receiverName: newReceiverName,
-          phone: newPhone,
-          detailAddress: newDetailAddress,
-          province: newCity,
-          district: "",
-          ward: "",
-          isDefault: addresses.length === 0,
+          receiverName: newReceiverName.trim(),
+          phone: newPhone.trim(),
+          detailAddress: newDetailAddress.trim(),
+          province: newProvince.trim() || null,
+          district: newDistrict.trim() || null,
+          ward: newWard.trim() || null,
+          isDefault: newIsDefaultAddress || addresses.length === 0,
         }),
       });
       const data = await res.json();
       if (data.success && data.address) {
         await loadAddresses();
         setSelectedAddressId(data.address.id);
+        setNewReceiverName("");
+        setNewPhone("");
+        setNewDetailAddress("");
+        setNewWard("");
+        setNewDistrict("");
+        setNewProvince("");
+        setNewIsDefaultAddress(false);
         setShowAddAddressModal(false);
       } else {
         alert(data.message || "Không thể lưu địa chỉ");
@@ -1357,7 +1367,7 @@ export default function CheckoutPage() {
       {/* MODAL THÊM ĐỊA CHỈ NHANH */}
       {showAddAddressModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4">
+          <div className="bg-white w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-purple-600" />
@@ -1373,64 +1383,102 @@ export default function CheckoutPage() {
             </div>
 
             <form onSubmit={handleAddNewAddress} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Tên người nhận *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newReceiverName}
+                    onChange={(e) => setNewReceiverName(e.target.value)}
+                    placeholder="Nguyễn Văn A"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Số điện thoại *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={newPhone}
+                    onChange={(e) => setNewPhone(e.target.value)}
+                    placeholder="0901234567"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Họ tên người nhận
+                  Địa chỉ chi tiết (Số nhà, đường, toà nhà, căn hộ) *
                 </label>
                 <input
                   type="text"
                   required
-                  value={newReceiverName}
-                  onChange={(e) => setNewReceiverName(e.target.value)}
-                  placeholder="Ví dụ: Anh Nam"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Số điện thoại liên hệ
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={newPhone}
-                  onChange={(e) => setNewPhone(e.target.value)}
-                  placeholder="Ví dụ: 0912345678"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Địa chỉ chi tiết (Số nhà, toà nhà, tên đường)
-                </label>
-                <textarea
-                  required
                   value={newDetailAddress}
                   onChange={(e) => setNewDetailAddress(e.target.value)}
-                  rows={2}
-                  placeholder="Ví dụ: Căn hộ 12A05, Toà Landmark 2, 720A Điện Biên Phủ"
+                  placeholder="Số 123, Đường ABC, P.1002 Tòa S2.01"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Tỉnh / Thành phố
-                </label>
-                <select
-                  value={newCity}
-                  onChange={(e) => setNewCity(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600 cursor-pointer"
-                >
-                  <option value="Hà Nội">Hà Nội</option>
-                  <option value="Hồ Chí Minh">TP. Hồ Chí Minh</option>
-                  <option value="Đà Nẵng">Đà Nẵng</option>
-                  <option value="Hải Phòng">Hải Phòng</option>
-                  <option value="Cần Thơ">Cần Thơ</option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Phường / Xã
+                  </label>
+                  <input
+                    type="text"
+                    value={newWard}
+                    onChange={(e) => setNewWard(e.target.value)}
+                    placeholder="Phường Bến Nghé"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Quận / Huyện
+                  </label>
+                  <input
+                    type="text"
+                    value={newDistrict}
+                    onChange={(e) => setNewDistrict(e.target.value)}
+                    placeholder="Quận 1"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Tỉnh / TP
+                  </label>
+                  <input
+                    type="text"
+                    value={newProvince}
+                    onChange={(e) => setNewProvince(e.target.value)}
+                    placeholder="TP. Hồ Chí Minh"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-purple-600"
+                  />
+                </div>
               </div>
+
+              <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={newIsDefaultAddress}
+                  onChange={(e) => setNewIsDefaultAddress(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500"
+                />
+                <span className="text-xs font-medium text-slate-700">
+                  Đặt làm địa chỉ nhận dịch vụ mặc định
+                </span>
+              </label>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button
