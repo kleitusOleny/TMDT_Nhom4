@@ -99,3 +99,117 @@ export async function sendOtpEmail({ toEmail, otp, type, fullName }: SendOtpOpti
     return false;
   }
 }
+
+interface SendProviderAccountOptions {
+  toEmail: string;
+  companyName: string;
+  fullName: string;
+  password: string;
+}
+
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export async function sendProviderAccountEmail({
+  toEmail,
+  companyName,
+  fullName,
+  password,
+}: SendProviderAccountOptions): Promise<boolean> {
+  const loginUrl = `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/login`;
+  const subject = `[CleanMate] Cấp tài khoản Đối tác Doanh nghiệp: ${companyName}`;
+
+  const safeCompany = escapeHtml(companyName);
+  const safeName = escapeHtml(fullName);
+  const safeEmail = escapeHtml(toEmail);
+  const safePassword = escapeHtml(password);
+
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html lang="vi">
+    <head>
+      <meta charset="UTF-8">
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 20px; color: #1e293b; }
+        .card { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        .header { background: linear-gradient(135deg, #2563eb, #1e40af); padding: 32px 24px; text-align: center; color: #ffffff; }
+        .logo-text { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+        .content { padding: 32px 24px; }
+        .greeting { font-size: 16px; margin-bottom: 12px; }
+        .desc { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 20px; }
+        .cred-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 20px; margin: 20px 0; }
+        .cred-row { margin-bottom: 12px; font-size: 14px; }
+        .cred-row:last-child { margin-bottom: 0; }
+        .cred-label { font-size: 12px; text-transform: uppercase; font-weight: 700; color: #2563eb; letter-spacing: 0.5px; display: block; margin-bottom: 4px; }
+        .cred-val { font-size: 16px; font-weight: 700; color: #0f172a; font-family: 'Courier New', Courier, monospace; background: #ffffff; padding: 8px 12px; border-radius: 8px; border: 1px solid #dbeafe; display: inline-block; }
+        .btn-wrap { text-align: center; margin: 24px 0 8px; }
+        .btn { display: inline-block; background: #2563eb; color: #ffffff !important; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 28px; border-radius: 10px; }
+        .warning { font-size: 13px; color: #64748b; line-height: 1.5; border-top: 1px solid #f1f5f9; padding-top: 20px; margin-top: 24px; }
+        .footer { background: #f8fafc; padding: 16px 24px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <div class="header">
+          <div class="logo-text">✨ CleanMate Partner</div>
+          <p style="margin: 6px 0 0; opacity: 0.9; font-size: 13px;">Hệ thống Quản trị Đối tác & Doanh nghiệp</p>
+        </div>
+        <div class="content">
+          <div class="greeting">Xin chào <strong>${safeName}</strong>,</div>
+          <div class="desc">
+            Quản trị viên <strong>CleanMate</strong> đã khởi tạo hồ sơ doanh nghiệp <strong>${safeCompany}</strong> và cấp tài khoản truy cập Kênh Người Bán cho đơn vị của bạn.
+          </div>
+          <div class="cred-box">
+            <div class="cred-row">
+              <span class="cred-label">Tài khoản đăng nhập (Email)</span>
+              <span class="cred-val">${safeEmail}</span>
+            </div>
+            <div class="cred-row">
+              <span class="cred-label">Mật khẩu được cấp</span>
+              <span class="cred-val">${safePassword}</span>
+            </div>
+          </div>
+          <div class="btn-wrap">
+            <a href="${loginUrl}" class="btn">Đăng nhập Kênh Doanh Nghiệp</a>
+          </div>
+          <p class="warning">
+            ⚠️ <strong>Khuyến nghị bảo mật:</strong> Vui lòng đăng nhập và đổi mật khẩu ngay tại mục <em>Thông tin cá nhân</em> sau lần truy cập đầu tiên. Không chia sẻ thông tin đăng nhập này cho người không có thẩm quyền.
+          </p>
+        </div>
+        <div class="footer">
+          © 2026 CleanMate Corporation • Hỗ trợ Đối tác 24/7: 1900 6868 • cleanmate.vn
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  console.log(`[CleanMate Provider Account] Đang gửi thông tin tài khoản doanh nghiệp "${companyName}" tới ${toEmail}`);
+
+  const senderEmail = process.env.EMAIL_USER || process.env.GMAIL_USER;
+  const senderPass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
+
+  if (!senderEmail || !senderPass) {
+    console.error("[CleanMate Mailer] GMAIL_USER / EMAIL_USER hoặc Mật khẩu ứng dụng chưa được cấu hình trong .env.");
+    return false;
+  }
+
+  try {
+    await transporter.sendMail({
+      from: `"CleanMate Partner Support" <${senderEmail}>`,
+      to: toEmail,
+      subject,
+      html: htmlContent,
+    });
+    return true;
+  } catch (err) {
+    console.error("[CleanMate Mailer] Lỗi gửi email cấp tài khoản doanh nghiệp:", err);
+    return false;
+  }
+}

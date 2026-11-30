@@ -66,16 +66,16 @@ export default function LoginPage() {
 
       setSuccessMessage(data?.message || "Đăng nhập thành công! Đang chuyển hướng...");
 
-      // Chuyển hướng: Nếu là ADMIN hoặc PROVIDER thì vào /admin, người dùng thường về trang chủ /
+      // Chuyển hướng: Nếu là ADMIN, STAFF hoặc PROVIDER thì vào /admin, người dùng thường về trang chủ /
       setTimeout(() => {
-        if (data?.user?.role === "ADMIN" || data?.user?.role === "PROVIDER") {
+        if (data?.user?.role === "ADMIN" || data?.user?.role === "STAFF" || data?.user?.role === "PROVIDER") {
           router.push("/admin");
         } else if (data?.user?.role === "CLEANER") {
           router.push("/cleaner");
         } else {
           router.push("/");
         }
-        }, 500);
+      }, 500);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Đã xảy ra lỗi, vui lòng thử lại.";
       setErrorMessage(msg);

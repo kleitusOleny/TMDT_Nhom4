@@ -386,7 +386,7 @@ export default function Header({ currentPath = "/", showSearchOrBooking = true }
               <div className="h-9 w-24 bg-slate-100 animate-pulse rounded-lg" />
             ) : currentUser ? (
               <div className="flex items-center gap-2">
-                {currentUser.role === "ADMIN" && (
+                {(currentUser.role === "ADMIN" || currentUser.role === "STAFF") && (
                   <Link
                     href="/admin"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition"
@@ -432,6 +432,11 @@ export default function Header({ currentPath = "/", showSearchOrBooking = true }
                             Quản trị viên
                           </span>
                         )}
+                        {currentUser.role === "STAFF" && (
+                          <span className="inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold bg-amber-50 text-amber-700 rounded">
+                            Nhân viên sàn
+                          </span>
+                        )}
                         {currentUser.role === "PROVIDER" && (
                           <span className="inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-600 rounded">
                             Nhà cung cấp
@@ -448,14 +453,14 @@ export default function Header({ currentPath = "/", showSearchOrBooking = true }
                         Thông tin cá nhân
                       </Link>
 
-                      {currentUser.role === "ADMIN" && (
+                      {(currentUser.role === "ADMIN" || currentUser.role === "STAFF") && (
                         <Link
                           href="/admin"
                           onClick={() => setIsDropdownOpen(false)}
                           className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition"
                         >
                           <Shield className="w-4 h-4 text-indigo-600" />
-                          Trang Quản trị (Admin)
+                          {currentUser.role === "ADMIN" ? "Trang Quản trị (Admin)" : "Trang Quản trị (Staff)"}
                         </Link>
                       )}
 

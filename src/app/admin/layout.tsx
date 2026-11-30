@@ -85,7 +85,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         const data = await res.json();
         const user = data.user as CurrentUser | undefined;
 
-        if (!res.ok || !data.authenticated || !user || (user.role !== "ADMIN" && user.role !== "PROVIDER")) {
+        if (
+          !res.ok ||
+          !data.authenticated ||
+          !user ||
+          (user.role !== "ADMIN" && user.role !== "STAFF" && user.role !== "PROVIDER")
+        ) {
           setIsAuthorized(false);
           setIsCheckingAuth(false);
           window.location.href = "/login";
@@ -136,14 +141,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     };
   }, []);
 
-  // Bảo vệ route nếu PROVIDER cố tình truy cập vào các trang chỉ dành riêng cho ADMIN (/admin/users, /admin/providers)
+  // Bảo vệ route:
+  // - PROVIDER không vào được /admin/users, /admin/providers
+  // - STAFF không vào được /admin/users (chỉ ADMIN mới phân quyền RBAC)
   useEffect(() => {
     if (isProviderOnly) {
       if (pathname.startsWith("/admin/users") || pathname.startsWith("/admin/providers")) {
         router.replace("/admin");
       }
+    } else if (currentUser?.role === "STAFF" && pathname.startsWith("/admin/users")) {
+      router.replace("/admin");
     }
-  }, [isProviderOnly, pathname, router]);
+  }, [isProviderOnly, currentUser?.role, pathname, router]);
 
   const contextValue = useMemo(() => ({
     viewMode: isProviderOnly ? "SELLER" : viewMode,
@@ -174,7 +183,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
         <h1 className="text-xl font-bold text-slate-900 mb-2">Truy Cập Bị Từ Chối</h1>
         <p className="text-slate-600 text-sm max-w-md mb-6">
-          Khu vực quản trị chỉ dành cho tài khoản Quản trị viên (ADMIN) hoặc Nhà cung cấp dịch vụ (PROVIDER).
+          Khu vực quản trị chỉ dành cho tài khoản Quản trị viên (ADMIN), Nhân viên sàn (STAFF) hoặc Nhà cung cấp dịch vụ (PROVIDER).
         </p>
         <Link
           href="/login"
@@ -412,6 +421,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               {navItems.map((item) => {
                 // Ẩn tab admin nếu là Provider hoặc nếu đang ở chế độ Người Bán
                 if (item.adminOnly && (isProviderOnly || viewMode !== "ADMIN")) return null;
+                if (item.href === "/admin/users" && currentUser?.role !== "ADMIN") return null;
                 const IconComponent = item.icon;
                 return (
                   <Link

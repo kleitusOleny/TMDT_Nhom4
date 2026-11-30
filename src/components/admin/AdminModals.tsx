@@ -718,32 +718,55 @@ export function ProviderFormModal({
     address: string;
     description: string;
     approvalStatus: string;
-  }) => void;
+    ownerEmail?: string;
+    ownerFullName?: string;
+    ownerPhone?: string;
+    password?: string;
+  }) => Promise<void> | void;
 }) {
   const [name, setName] = React.useState(provider?.name || "");
   const [area, setArea] = React.useState(provider?.area || "TP. Hồ Chí Minh");
   const [address, setAddress] = React.useState(provider?.address || "");
   const [description, setDescription] = React.useState(provider?.description || "");
   const [approvalStatus, setApprovalStatus] = React.useState(provider?.approvalStatus || "APPROVED");
+  const [ownerEmail, setOwnerEmail] = React.useState(provider?.ownerEmail || "");
+  const [ownerFullName, setOwnerFullName] = React.useState(provider?.ownerName || "");
+  const [ownerPhone, setOwnerPhone] = React.useState(provider?.ownerPhone && provider.ownerPhone !== "---" ? provider.ownerPhone : "");
+  const [password, setPassword] = React.useState("");
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({
-      shopId: provider?.id,
-      name,
-      area,
-      address,
-      description,
-      approvalStatus,
-    });
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await onSubmit({
+        shopId: provider?.id,
+        name,
+        area,
+        address,
+        description,
+        approvalStatus,
+        ...(provider
+          ? {}
+          : {
+              ownerEmail,
+              ownerFullName,
+              ownerPhone,
+              password,
+            }),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-200 space-y-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl border border-slate-200 space-y-4 my-6">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <h3 className="font-bold text-base text-slate-900">
-            {provider ? "Chỉnh Sửa Nhà Cung Cấp" : "Đăng Ký Nhà Cung Cấp Mới"}
+            {provider ? "Chỉnh Sửa Nhà Cung Cấp" : "Tạo Doanh Nghiệp & Cấp Tài Khoản Mới"}
           </h3>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">
             <X className="w-5 h-5" />
@@ -764,6 +787,78 @@ export function ProviderFormModal({
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
             />
           </div>
+
+          {!provider ? (
+            <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-xl space-y-3">
+              <div className="text-[11px] font-bold text-blue-800 uppercase tracking-wider">
+                Thông tin tài khoản cấp cho doanh nghiệp (Sẽ gửi qua Email)
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Email doanh nghiệp (Tài khoản đăng nhập) <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={ownerEmail}
+                    onChange={(e) => setOwnerEmail(e.target.value)}
+                    placeholder="contact@doanhnghiep.vn"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Tên người đại diện
+                  </label>
+                  <input
+                    type="text"
+                    value={ownerFullName}
+                    onChange={(e) => setOwnerFullName(e.target.value)}
+                    placeholder="Nguyễn Văn A"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Số điện thoại liên hệ
+                  </label>
+                  <input
+                    type="tel"
+                    value={ownerPhone}
+                    onChange={(e) => setOwnerPhone(e.target.value)}
+                    placeholder="0909xxxxxx"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Mật khẩu đăng nhập
+                  </label>
+                  <input
+                    type="text"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Để trống để hệ thống tự sinh mật khẩu ngẫu nhiên"
+                    minLength={6}
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Tài khoản và mật khẩu sẽ được gửi trực tiếp về email doanh nghiệp ở trên.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-slate-600">
+              <span>Email tài khoản doanh nghiệp:</span>
+              <span className="font-semibold text-slate-900">{provider.ownerEmail || "---"}</span>
+            </div>
+          )}
 
           <div>
             <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
@@ -824,15 +919,21 @@ export function ProviderFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium cursor-pointer"
+              disabled={isSubmitting}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer"
+              disabled={isSubmitting}
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer disabled:opacity-60"
             >
-              {provider ? "Cập nhật" : "Đăng ký mới"}
+              {isSubmitting
+                ? "Đang xử lý & gửi email..."
+                : provider
+                  ? "Cập nhật"
+                  : "Tạo doanh nghiệp & Gửi Email"}
             </button>
           </div>
         </form>

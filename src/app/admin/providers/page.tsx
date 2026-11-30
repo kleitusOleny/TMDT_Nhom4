@@ -98,6 +98,10 @@ export default function AdminProvidersPage() {
     address: string;
     description: string;
     approvalStatus: string;
+    ownerEmail?: string;
+    ownerFullName?: string;
+    ownerPhone?: string;
+    password?: string;
   }) => {
     try {
       const method = data.shopId ? "PATCH" : "POST";
@@ -108,15 +112,16 @@ export default function AdminProvidersPage() {
       });
       const resJson = await res.json();
       if (resJson.success) {
-        showToast(data.shopId ? "Cập nhật nhà cung cấp thành công!" : "Đăng ký nhà cung cấp mới thành công!");
+        showToast(resJson.message || (data.shopId ? "Cập nhật nhà cung cấp thành công!" : "Tạo doanh nghiệp và gửi email tài khoản thành công!"));
         setModalOpen(false);
         setEditingProvider(null);
         fetchProviders();
       } else {
-        alert(resJson.message);
+        alert(resJson.message || "Có lỗi xảy ra");
       }
     } catch (e) {
       console.error(e);
+      alert("Không thể kết nối máy chủ");
     }
   };
 

@@ -1,9 +1,68 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/src/lib/prisma";
-import { ApprovalStatus } from "@/src/generated/prisma/client";
+import { ApprovalStatus, Role } from "@/src/generated/prisma/client";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/src/app/api/auth/[...nextauth]/route";
+import { sendProviderAccountEmail } from "@/src/lib/mailer";
+
+async function getAdminOrStaffActor(req: NextRequest) {
+  let userId: number | null = null;
+  const sessionCookie = req.cookies.get("cleanmate_session")?.value;
+  if (sessionCookie) {
+    const parsedId = parseInt(sessionCookie, 10);
+    if (!isNaN(parsedId)) userId = parsedId;
+  }
+
+  if (!userId) {
+    const nextAuthSession = await getServerSession(authOptions);
+    if (nextAuthSession?.user?.id) {
+      const parsedId = parseInt(nextAuthSession.user.id, 10);
+      if (!isNaN(parsedId)) userId = parsedId;
+    } else if (nextAuthSession?.user?.email) {
+      const userByEmail = await prisma.user.findUnique({
+        where: { email: nextAuthSession.user.email },
+        select: { id: true },
+      });
+      if (userByEmail) userId = userByEmail.id;
+    }
+  }
+
+  if (!userId) return null;
+
+  const actor = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, isActive: true },
+  });
+
+  if (!actor || !actor.isActive || (actor.role !== Role.ADMIN && actor.role !== Role.STAFF)) {
+    return null;
+  }
+
+  return actor;
+}
+
+function generateSecurePassword(length = 10): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#";
+  const bytes = crypto.randomBytes(length);
+  let password = "";
+  for (let i = 0; i < length; i++) {
+    password += chars[bytes[i] % chars.length];
+  }
+  return password;
+}
 
 export async function GET(req: NextRequest) {
   try {
+    const actor = await getAdminOrStaffActor(req);
+    if (!actor) {
+      return NextResponse.json(
+        { success: false, message: "Bạn không có quyền truy cập danh sách đối tác (Chỉ ADMIN / STAFF)" },
+        { status: 403 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
     const query = searchParams.get("q")?.toLowerCase();
@@ -74,43 +133,148 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const actor = await getAdminOrStaffActor(req);
+    if (!actor) {
+      return NextResponse.json(
+        { success: false, message: "Chỉ Quản trị viên (ADMIN) hoặc Nhân viên (STAFF) mới có quyền cấp tài khoản doanh nghiệp" },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
-    const { name, ownerId, area, address, description } = body;
+    const {
+      name,
+      area,
+      address,
+      description,
+      approvalStatus,
+      ownerEmail,
+      ownerFullName,
+      ownerPhone,
+      password,
+    } = body;
 
-    if (!name) {
-      return NextResponse.json({ success: false, message: "Tên nhà cung cấp là bắt buộc" }, { status: 400 });
+    const trimmedName = String(name || "").trim();
+    const trimmedEmail = String(ownerEmail || "").trim().toLowerCase();
+    const trimmedPhone = ownerPhone ? String(ownerPhone).trim() : "";
+    const trimmedOwnerName = String(ownerFullName || "").trim() || trimmedName;
+
+    if (!trimmedName) {
+      return NextResponse.json({ success: false, message: "Tên doanh nghiệp / nhà cung cấp là bắt buộc" }, { status: 400 });
     }
 
-    let finalOwnerId = Number(ownerId);
-    if (!finalOwnerId) {
-      // Tìm hoặc tạo một user provider mặc định
-      const defaultOwner = await prisma.user.findFirst({
-        where: { role: "PROVIDER" },
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
+      return NextResponse.json(
+        { success: false, message: "Vui lòng nhập email doanh nghiệp hợp lệ để cấp tài khoản" },
+        { status: 400 }
+      );
+    }
+
+    const plainPassword = password && String(password).trim().length > 0
+      ? String(password).trim()
+      : generateSecurePassword(10);
+
+    if (plainPassword.length < 6) {
+      return NextResponse.json(
+        { success: false, message: "Mật khẩu cấp cho doanh nghiệp phải có ít nhất 6 ký tự" },
+        { status: 400 }
+      );
+    }
+
+    // Kiểm tra email hoặc số điện thoại đã tồn tại chưa
+    const existingEmail = await prisma.user.findUnique({
+      where: { email: trimmedEmail },
+      select: { id: true },
+    });
+
+    if (existingEmail) {
+      return NextResponse.json(
+        { success: false, message: "Email doanh nghiệp này đã tồn tại trên hệ thống. Vui lòng sử dụng email khác." },
+        { status: 409 }
+      );
+    }
+
+    if (trimmedPhone) {
+      const existingPhone = await prisma.user.findUnique({
+        where: { phone: trimmedPhone },
+        select: { id: true },
       });
-      finalOwnerId = defaultOwner?.id || 1;
+      if (existingPhone) {
+        return NextResponse.json(
+          { success: false, message: "Số điện thoại này đã được sử dụng cho tài khoản khác." },
+          { status: 409 }
+        );
+      }
     }
 
-    const slug = `${name.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${Date.now().toString().slice(-4)}`;
+    const hashedPassword = await bcrypt.hash(plainPassword, 10);
+    const finalStatus =
+      approvalStatus && Object.values(ApprovalStatus).includes(approvalStatus as ApprovalStatus)
+        ? (approvalStatus as ApprovalStatus)
+        : ApprovalStatus.APPROVED;
 
-    const newShop = await prisma.shop.create({
-      data: {
-        name,
-        slug,
-        ownerId: finalOwnerId,
-        area: area || "TP. Hồ Chí Minh",
-        address: address || "Hồ Chí Minh",
-        description: description || `Nhà cung cấp dịch vụ chuyên nghiệp ${name}`,
-        approvalStatus: "APPROVED",
-        rating: 5.0,
-      },
-      include: {
-        owner: { select: { fullName: true, phone: true, email: true } },
-      },
+    const baseSlug = trimmedName
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const slug = `${baseSlug || "shop"}-${Date.now().toString().slice(-4)}`;
+
+    // Tạo User (PROVIDER) + Shop đồng thời trong transaction và gán shopId cho chủ doanh nghiệp
+    const { newShop } = await prisma.$transaction(async (tx) => {
+      const createdUser = await tx.user.create({
+        data: {
+          email: trimmedEmail,
+          phone: trimmedPhone || null,
+          password: hashedPassword,
+          fullName: trimmedOwnerName,
+          role: Role.PROVIDER,
+          emailVerified: new Date(),
+          isActive: true,
+        },
+      });
+
+      const createdShop = await tx.shop.create({
+        data: {
+          name: trimmedName,
+          slug,
+          ownerId: createdUser.id,
+          approvedById: finalStatus === ApprovalStatus.APPROVED ? actor.id : null,
+          area: area || "TP. Hồ Chí Minh",
+          address: address || "Hồ Chí Minh",
+          description: description || `Nhà cung cấp dịch vụ chuyên nghiệp ${trimmedName}`,
+          approvalStatus: finalStatus,
+          rating: 5.0,
+        },
+        include: {
+          owner: { select: { fullName: true, phone: true, email: true } },
+        },
+      });
+
+      await tx.user.update({
+        where: { id: createdUser.id },
+        data: { shopId: createdShop.id },
+      });
+
+      return { newShop: createdShop };
+    });
+
+    // Gửi thông tin tài khoản và mật khẩu về email của doanh nghiệp
+    const emailSent = await sendProviderAccountEmail({
+      toEmail: trimmedEmail,
+      companyName: trimmedName,
+      fullName: trimmedOwnerName,
+      password: plainPassword,
     });
 
     return NextResponse.json({
       success: true,
-      message: "Tạo nhà cung cấp mới thành công!",
+      emailSent,
+      message: emailSent
+        ? `Đã tạo doanh nghiệp "${trimmedName}" và gửi tài khoản/mật khẩu về email ${trimmedEmail}!`
+        : `Đã tạo doanh nghiệp "${trimmedName}" và tài khoản đăng nhập, nhưng gửi email tới ${trimmedEmail} thất bại (vui lòng kiểm tra cấu hình SMTP).`,
       shop: {
         id: newShop.id,
         name: newShop.name,
@@ -136,6 +300,14 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const actor = await getAdminOrStaffActor(req);
+    if (!actor) {
+      return NextResponse.json(
+        { success: false, message: "Bạn không có quyền chỉnh sửa doanh nghiệp" },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const { shopId, name, area, address, description, approvalStatus, rating } = body;
 
@@ -150,6 +322,9 @@ export async function PATCH(req: NextRequest) {
     if (description !== undefined) data.description = description;
     if (approvalStatus && Object.values(ApprovalStatus).includes(approvalStatus as ApprovalStatus)) {
       data.approvalStatus = approvalStatus as ApprovalStatus;
+      if (approvalStatus === ApprovalStatus.APPROVED) {
+        data.approvedById = actor.id;
+      }
     }
     if (rating !== undefined && !isNaN(Number(rating))) {
       data.rating = Number(rating);
@@ -192,6 +367,14 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const actor = await getAdminOrStaffActor(req);
+    if (!actor) {
+      return NextResponse.json(
+        { success: false, message: "Bạn không có quyền xóa doanh nghiệp" },
+        { status: 403 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const shopId = Number(searchParams.get("id"));
 
