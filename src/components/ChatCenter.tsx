@@ -81,8 +81,10 @@ const ROLE_BADGE: Record<string, { label: string; cls: string }> = {
 
 export default function ChatCenter({
   initialConversationId = null,
+  className = "h-[calc(100vh-152px)] min-h-[600px]",
 }: {
   initialConversationId?: number | null;
+  className?: string;
 }) {
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -288,9 +290,11 @@ export default function ChatCenter({
   }, [conversations, availableContacts, searchQuery]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px] max-h-[78vh]">
+    <div
+      className={`bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 ${className}`}
+    >
       {/* CỘT TRÁI: DANH SÁCH HỘI THOẠI & LIÊN HỆ HỢP LỆ */}
-      <div className="lg:col-span-4 border-r border-slate-200 flex flex-col bg-slate-50/40 overflow-hidden">
+      <div className="lg:col-span-4 border-r border-slate-200 flex flex-col min-h-0 h-full bg-slate-50/40 overflow-hidden">
         <div className="p-4 border-b border-slate-200 bg-white space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -417,7 +421,7 @@ export default function ChatCenter({
       </div>
 
       {/* CỘT PHẢI: KHUNG TIN NHẮN */}
-      <div className="lg:col-span-8 flex flex-col bg-white overflow-hidden">
+      <div className="lg:col-span-8 flex flex-col min-h-0 h-full bg-white overflow-hidden">
         {!activeConvId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-slate-400 space-y-3">
             <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">

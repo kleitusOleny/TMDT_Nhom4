@@ -15,7 +15,7 @@ function ChatPageContent() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <Header />
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-10 space-y-4">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-6 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
@@ -35,7 +35,10 @@ function ChatPageContent() {
           </Link>
         </div>
 
-        <ChatCenter initialConversationId={initialConversationId} />
+        <ChatCenter
+          initialConversationId={initialConversationId}
+          className="flex-1 min-h-[560px] h-[calc(100vh-172px)]"
+        />
       </main>
     </div>
   );
