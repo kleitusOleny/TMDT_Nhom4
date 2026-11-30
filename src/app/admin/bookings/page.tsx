@@ -32,7 +32,8 @@ interface CleanerOption {
 }
 
 export default function AdminBookingsPage() {
-  const { viewMode, selectedSellerId, shopsList, showToast } = useAdmin();
+  const { viewMode, selectedSellerId, shopsList, showToast, isProviderOnly } = useAdmin();
+  const canDispatchEmployees = isProviderOnly;
 
   const [bookingsList, setBookingsList] = useState<BookingRecord[]>([]);
   const [servicesList, setServicesList] = useState<ServiceRecord[]>([]);
@@ -544,16 +545,18 @@ export default function AdminBookingsPage() {
                         <Eye className="w-3.5 h-3.5" />
                       </button>
 
-                      {/* Nút phân công nhanh */}
-                      <button
-                        onClick={() => handleOpenAssignModal(booking)}
-                        title="Phân công nhân viên dọn dẹp"
-                        className="p-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-lg transition cursor-pointer"
-                      >
-                        <UserCheck className="w-3.5 h-3.5" />
-                      </button>
+                      {/* Nút phân công nhanh — chỉ công ty cung cấp mới được điều phối nhân viên */}
+                      {canDispatchEmployees && (
+                        <button
+                          onClick={() => handleOpenAssignModal(booking)}
+                          title="Phân công nhân viên dọn dẹp"
+                          className="p-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-lg transition cursor-pointer"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" />
+                        </button>
+                      )}
 
-                      {booking.status === "PENDING" && (
+                      {canDispatchEmployees && booking.status === "PENDING" && (
                         <button
                           onClick={() => handleOpenAssignModal(booking)}
                           className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold cursor-pointer"

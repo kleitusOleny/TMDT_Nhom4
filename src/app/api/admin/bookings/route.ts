@@ -1,7 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/src/lib/prisma";
-import { BookingStatus, PaymentMethod } from "@/src/generated/prisma/client";
+import { BookingStatus, PaymentMethod, Role } from "@/src/generated/prisma/client";
 import { BookingRecord } from "@/src/lib/admin-data";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/src/app/api/auth/[...nextauth]/route";
+
+async function getBookingsActorRole(req: NextRequest): Promise<Role | null> {
+  let userId: number | null = null;
+  const sessionCookie = req.cookies.get("cleanmate_session")?.value;
+  if (sessionCookie) {
+    const parsedId = parseInt(sessionCookie, 10);
+    if (!isNaN(parsedId)) userId = parsedId;
+  }
+  if (!userId) {
+    const nextAuthSession = await getServerSession(authOptions);
+    if (nextAuthSession?.user?.id) {
+      const parsedId = parseInt(nextAuthSession.user.id, 10);
+      if (!isNaN(parsedId)) userId = parsedId;
+    } else if (nextAuthSession?.user?.email) {
+      const userByEmail = await prisma.user.findUnique({
+        where: { email: nextAuthSession.user.email },
+        select: { id: true },
+      });
+      if (userByEmail) userId = userByEmail.id;
+    }
+  }
+  if (!userId) return null;
+  const actor = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true, isActive: true },
+  });
+  return actor?.isActive ? actor.role : null;
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -243,6 +273,19 @@ export async function PATCH(req: NextRequest) {
         { success: false, message: "Thiếu mã đơn hàng" },
         { status: 400 }
       );
+    }
+
+    if (cleanerId !== undefined) {
+      const actorRole = await getBookingsActorRole(req);
+      if (actorRole !== Role.PROVIDER) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Admin không có quyền điều phối nhân viên của công ty.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const data: Record<string, unknown> = {};

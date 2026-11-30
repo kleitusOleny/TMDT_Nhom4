@@ -250,6 +250,14 @@ export async function PATCH(req: NextRequest) {
       if (!owned.includes(existing.service.shopId)) {
         return NextResponse.json({ success: false, message: "Không có quyền điều phối đơn của công ty khác" }, { status: 403 });
       }
+    } else if (cleanerId !== undefined) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Admin không có quyền điều phối nhân viên của công ty. Chỉ công ty cung cấp mới được phân công nhân viên.",
+        },
+        { status: 403 }
+      );
     }
 
     const updateData: Record<string, unknown> = {};

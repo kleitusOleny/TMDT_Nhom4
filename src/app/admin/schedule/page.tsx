@@ -103,6 +103,7 @@ const DAY_NAMES = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ
 
 export default function AdminSchedulePage() {
   const { viewMode, selectedSellerId, shopsList, showToast, isProviderOnly } = useAdmin();
+  const canDispatchEmployees = isProviderOnly;
 
   const [weekStart, setWeekStart] = useState<Date>(() => getMondayOfWeek(new Date()));
   const [scheduleView, setScheduleView] = useState<"matrix" | "calendar">("matrix");
@@ -261,7 +262,9 @@ export default function AdminSchedulePage() {
                   Có {unassignedBookings.length} đơn hàng chờ công ty tự phân phối nhân viên
                 </h3>
                 <p className="text-xs text-amber-700">
-                  Các đơn này khách hàng chưa chọn nhân viên hoặc mới đặt. Hãy chọn nhân viên rảnh lịch bên dưới để phân công.
+                  {canDispatchEmployees
+                    ? "Các đơn này khách hàng chưa chọn nhân viên hoặc mới đặt. Hãy chọn nhân viên rảnh lịch bên dưới để phân công."
+                    : "Các đơn này đang chờ công ty cung cấp dịch vụ tự phân công nhân viên thực hiện."}
                 </p>
               </div>
             </div>
@@ -292,28 +295,34 @@ export default function AdminSchedulePage() {
                     <div className="text-slate-500 truncate">{b.address}</div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <select
-                      value={quickAssignMap[b.id] || ""}
-                      onChange={(e) => setQuickAssignMap({ ...quickAssignMap, [b.id]: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 max-w-[170px]"
-                    >
-                      <option value="">-- Chọn nhân viên --</option>
-                      {eligibleEmployees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.fullName}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      disabled={assigningId === b.id}
-                      onClick={() => handleQuickAssign(b)}
-                      className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                    >
-                      {assigningId === b.id ? "Đang gán..." : "Phân công"}
-                    </button>
-                  </div>
+                  {canDispatchEmployees ? (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <select
+                        value={quickAssignMap[b.id] || ""}
+                        onChange={(e) => setQuickAssignMap({ ...quickAssignMap, [b.id]: e.target.value })}
+                        className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 max-w-[170px]"
+                      >
+                        <option value="">-- Chọn nhân viên --</option>
+                        {eligibleEmployees.map((emp) => (
+                          <option key={emp.id} value={emp.id}>
+                            {emp.fullName}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={assigningId === b.id}
+                        onClick={() => handleQuickAssign(b)}
+                        className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                      >
+                        {assigningId === b.id ? "Đang gán..." : "Phân công"}
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="shrink-0 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">
+                      Chờ {b.shopName} phân công
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -709,89 +718,106 @@ export default function AdminSchedulePage() {
               )}
             </div>
 
-            <form onSubmit={handleSaveBookingSchedule} className="space-y-3.5 text-xs pt-1 border-t border-slate-100">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Điều phối &amp; Cập nhật lịch làm việc
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Phân công nhân viên thực hiện
-                </label>
-                <select
-                  value={editCleanerId}
-                  onChange={(e) => setEditCleanerId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
-                >
-                  <option value="">-- Chưa phân công (Công ty tự điều phối sau) --</option>
-                  {employees
-                    .filter((e) => e.shopId === selectedBooking.shopId)
-                    .map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.fullName} ({emp.role})
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Ngày làm việc
-                  </label>
-                  <DateInputVN
-                    value={editDate}
-                    onChange={(val) => setEditDate(val)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
-                  />
+            {canDispatchEmployees ? (
+              <form onSubmit={handleSaveBookingSchedule} className="space-y-3.5 text-xs pt-1 border-t border-slate-100">
+                <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  Điều phối &amp; Cập nhật lịch làm việc
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                    Giờ hẹn
+                    Phân công nhân viên thực hiện
                   </label>
-                  <input
-                    type="time"
-                    value={editTime}
-                    onChange={(e) => setEditTime(e.target.value)}
+                  <select
+                    value={editCleanerId}
+                    onChange={(e) => setEditCleanerId(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
-                  />
+                  >
+                    <option value="">-- Chưa phân công (Công ty tự điều phối sau) --</option>
+                    {employees
+                      .filter((e) => e.shopId === selectedBooking.shopId)
+                      .map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.fullName} ({emp.role})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                      Ngày làm việc
+                    </label>
+                    <DateInputVN
+                      value={editDate}
+                      onChange={(val) => setEditDate(val)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                      Giờ hẹn
+                    </label>
+                    <input
+                      type="time"
+                      value={editTime}
+                      onChange={(e) => setEditTime(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                    Trạng thái đơn hàng
+                  </label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                  >
+                    <option value="PENDING">Chờ xác nhận (PENDING)</option>
+                    <option value="CONFIRMED">Đã xác nhận (CONFIRMED)</option>
+                    <option value="IN_PROGRESS">Đang thực hiện (IN_PROGRESS)</option>
+                    <option value="COMPLETED">Hoàn thành (COMPLETED)</option>
+                    <option value="CANCELLED">Đã hủy (CANCELLED)</option>
+                  </select>
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBooking(null)}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingModal}
+                    className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer disabled:opacity-60 inline-flex items-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{savingModal ? "Đang lưu..." : "Lưu điều phối"}</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="pt-2 border-t border-slate-100 space-y-3">
+                <div className="p-3 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-800">
+                  Admin chỉ xem thông tin đơn hàng và lịch làm việc. Chỉ công ty cung cấp dịch vụ mới có quyền điều phối nhân viên thực hiện.
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBooking(null)}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium cursor-pointer"
+                  >
+                    Đóng
+                  </button>
                 </div>
               </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Trạng thái đơn hàng
-                </label>
-                <select
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
-                >
-                  <option value="PENDING">Chờ xác nhận (PENDING)</option>
-                  <option value="CONFIRMED">Đã xác nhận (CONFIRMED)</option>
-                  <option value="IN_PROGRESS">Đang thực hiện (IN_PROGRESS)</option>
-                  <option value="COMPLETED">Hoàn thành (COMPLETED)</option>
-                  <option value="CANCELLED">Đã hủy (CANCELLED)</option>
-                </select>
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedBooking(null)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium cursor-pointer"
-                >
-                  Đóng
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingModal}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer disabled:opacity-60 inline-flex items-center gap-1.5"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{savingModal ? "Đang lưu..." : "Lưu điều phối"}</span>
-                </button>
-              </div>
-            </form>
+            )}
           </div>
         </div>
       )}
