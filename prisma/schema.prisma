@@ -85,6 +85,13 @@ enum PromotionScope {
   SHOP
 }
 
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  COMPLETED
+  REJECTED
+}
+
 // ================= MODELS =================
 
 model User {
@@ -134,6 +141,10 @@ model User {
 
   // Sổ địa chỉ
   addresses        UserAddress[]
+
+  // Tài chính & Rút tiền
+  withdrawalRequests   WithdrawalRequest[] @relation("WithdrawalRequester")
+  processedWithdrawals WithdrawalRequest[] @relation("WithdrawalProcessor")
 }
 
 model UserAddress {
@@ -186,6 +197,7 @@ model Shop {
   reports        Report[]
   promotions     Promotion[]
   employees      User[]         @relation("ShopEmployees")
+  withdrawals    WithdrawalRequest[]
   
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
@@ -485,4 +497,29 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+// ----------------- TÀI CHÍNH & RÚT TIỀN -----------------
+model WithdrawalRequest {
+  id             Int              @id @default(autoincrement())
+  requestCode    String           @unique @db.VarChar(50)
+  shopId         Int
+  shop           Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  requestedById  Int
+  requestedBy    User             @relation("WithdrawalRequester", fields: [requestedById], references: [id])
+  amount         Decimal          @db.Decimal(12, 2)
+  bankName       String           @db.VarChar(100)
+  bankAccount    String           @db.VarChar(100)
+  accountHolder  String           @db.VarChar(150)
+  note           String?          @db.Text
+  status         WithdrawalStatus @default(PENDING)
+  adminNote      String?          @db.Text
+  processedById  Int?
+  processedBy    User?            @relation("WithdrawalProcessor", fields: [processedById], references: [id])
+  processedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([shopId])
+  @@index([status])
 }
