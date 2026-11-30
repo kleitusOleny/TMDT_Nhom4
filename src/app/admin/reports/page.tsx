@@ -21,6 +21,8 @@ import {
   Building2,
   ShieldAlert,
   MessageSquare,
+  Mail,
+  Send,
 } from "lucide-react";
 import { formatDateTimeVN } from "@/src/lib/date-utils";
 
@@ -57,8 +59,10 @@ export interface ReportAdminItem {
     id: number;
     name: string;
     rating: number;
-    ownerName?: string;
-    ownerPhone?: string;
+    ownerId?: number;
+    ownerName?: string | null;
+    ownerPhone?: string | null;
+    ownerEmail?: string | null;
   } | null;
 }
 
@@ -66,8 +70,18 @@ export default function AdminReportsPage() {
   const router = useRouter();
   const { showToast } = useAdmin();
   const [messagingReportId, setMessagingReportId] = useState<number | null>(null);
+  const [emailComposerOpen, setEmailComposerOpen] = useState(false);
+  const [emailTo, setEmailTo] = useState("");
+  const [emailRecipientName, setEmailRecipientName] = useState("");
+  const [emailSubject, setEmailSubject] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
 
-  const handleMessageReporter = async (report: ReportAdminItem) => {
+  const handleMessageUser = async (
+    report: ReportAdminItem,
+    targetUserId?: number | null
+  ) => {
+    const resolvedTarget = targetUserId || report.reporter.id;
     try {
       setMessagingReportId(report.id);
       const res = await fetch("/api/chat", {
@@ -76,7 +90,7 @@ export default function AdminReportsPage() {
         body: JSON.stringify({
           type: "REPORT",
           reportId: report.id,
-          targetUserId: report.reporter.id,
+          targetUserId: resolvedTarget,
         }),
       });
       const json = await res.json();
@@ -89,6 +103,50 @@ export default function AdminReportsPage() {
       alert("Lỗi kết nối máy chủ");
     } finally {
       setMessagingReportId(null);
+    }
+  };
+
+  const openEmailComposer = (
+    toEmail: string | null | undefined,
+    recipientName: string,
+    report: ReportAdminItem
+  ) => {
+    setEmailTo(toEmail || "");
+    setEmailRecipientName(recipientName);
+    setEmailSubject(`[CleanMate] Thông báo xử lý báo cáo #${report.id} - ${report.title}`);
+    setEmailMessage(
+      `Chúng tôi đã tiếp nhận báo cáo #${report.id} (${report.title}).\n\nAdmin xin trao đổi thêm thông tin / hướng giải quyết như sau:\n- `
+    );
+    setEmailComposerOpen(true);
+  };
+
+  const handleSendReportEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedReport || sendingEmail) return;
+    try {
+      setSendingEmail(true);
+      const res = await fetch("/api/admin/reports/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reportId: selectedReport.id,
+          toEmail: emailTo,
+          recipientName: emailRecipientName,
+          subject: emailSubject,
+          message: emailMessage,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        showToast(json.message);
+        setEmailComposerOpen(false);
+      } else {
+        alert(json.message || "Không thể gửi email");
+      }
+    } catch {
+      alert("Lỗi kết nối máy chủ khi gửi email");
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -455,7 +513,7 @@ export default function AdminReportsPage() {
                         <button
                           type="button"
                           disabled={messagingReportId === item.id}
-                          onClick={() => handleMessageReporter(item)}
+                          onClick={() => handleMessageUser(item, item.reporter.id)}
                           title="Gửi tin nhắn cho người báo cáo"
                           className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer disabled:opacity-50"
                         >
@@ -490,114 +548,289 @@ export default function AdminReportsPage() {
       {/* MODAL CHI TIẾT & XỬ LÝ BÁO CÁO */}
       {selectedReport && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-slate-100 space-y-6">
+          <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5">
             {/* Header Modal */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="flex items-start justify-between pb-4 border-b border-slate-100 gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+                <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shrink-0">
                   <ShieldAlert className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span>Chi tiết Báo cáo vi phạm</span>
-                    <span className="font-mono text-xs text-slate-400">#{selectedReport.id}</span>
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Gửi lúc: {formatDateTimeVN(selectedReport.createdAt)}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900">
+                      Chi tiết Báo cáo #{selectedReport.id}
+                    </h3>
+                    <span
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                        selectedReport.status === "PENDING"
+                          ? "bg-rose-100 text-rose-700"
+                          : selectedReport.status === "REVIEWING"
+                          ? "bg-amber-100 text-amber-700"
+                          : selectedReport.status === "RESOLVED"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {selectedReport.status === "PENDING"
+                        ? "Chờ xử lý"
+                        : selectedReport.status === "REVIEWING"
+                        ? "Đang xác minh"
+                        : selectedReport.status === "RESOLVED"
+                        ? "Đã giải quyết"
+                        : "Đã bác bỏ"}
+                    </span>
+                    {selectedReport.bookingCode && (
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-mono text-[11px] font-bold">
+                        Đơn #{selectedReport.bookingCode}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+                    {selectedReport.type === "SERVICE" || selectedReport.bookingCode ? (
+                      <>
+                        <Truck className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Sự cố thực hiện đơn</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserX className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Vi phạm người dùng / gian hàng</span>
+                      </>
+                    )}
+                    <span>•</span>
+                    <span>Gửi lúc {formatDateTimeVN(selectedReport.createdAt)}</span>
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => setSelectedReport(null)}
-                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer"
+                onClick={() => {
+                  setSelectedReport(null);
+                  setEmailComposerOpen(false);
+                }}
+                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Thông tin đối tượng và loại báo cáo */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Phân loại sự cố
-                </div>
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  {selectedReport.type === "SERVICE" || selectedReport.bookingCode ? (
-                    <>
-                      <Truck className="w-4 h-4 text-blue-600" />
-                      <span>Sự cố Giao hàng / Thực hiện đơn</span>
-                    </>
-                  ) : (
-                    <>
-                      <UserX className="w-4 h-4 text-amber-600" />
-                      <span>Báo cáo Vi phạm người dùng</span>
-                    </>
-                  )}
-                </div>
-                {selectedReport.bookingCode && (
-                  <div className="text-blue-600 font-mono font-bold mt-1">
-                    Mã đơn hàng: #{selectedReport.bookingCode}
+            {/* 2 CỘT: NGƯỜI BÁO CÁO & NGƯỜI BỊ BÁO CÁO */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              {/* Người gửi báo cáo */}
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Người gửi báo cáo
                   </div>
-                )}
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-slate-900">
+                      {selectedReport.reporter.fullName}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">
+                      {selectedReport.reporter.role}
+                    </span>
+                  </div>
+                  <div className="text-slate-600 text-[11px]">
+                    SĐT: <span className="font-mono">{selectedReport.reporter.phone || "---"}</span>
+                  </div>
+                  <div className="text-slate-600 text-[11px] truncate">
+                    Email: <span className="font-mono">{selectedReport.reporter.email || "Chưa có email"}</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70">
+                  <button
+                    type="button"
+                    disabled={messagingReportId === selectedReport.id}
+                    onClick={() => handleMessageUser(selectedReport, selectedReport.reporter.id)}
+                    className="flex-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Nhắn tin</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openEmailComposer(
+                        selectedReport.reporter.email,
+                        selectedReport.reporter.fullName,
+                        selectedReport
+                      )
+                    }
+                    className="flex-1 px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Gửi Email</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Người gửi báo cáo
-                </div>
-                <div className="font-bold text-slate-900">{selectedReport.reporter.fullName}</div>
-                <div className="text-slate-500 font-mono text-[11px]">
-                  {selectedReport.reporter.phone || selectedReport.reporter.email || "Không có SĐT"} • Vai trò: {selectedReport.reporter.role}
-                </div>
-              </div>
+              {/* Đối tượng bị báo cáo */}
+              {(() => {
+                const targetUserId =
+                  selectedReport.reportedUser?.id || selectedReport.reportedShop?.ownerId;
+                const targetName =
+                  selectedReport.reportedUser?.fullName ||
+                  selectedReport.reportedShop?.ownerName ||
+                  selectedReport.targetName;
+                const targetEmail =
+                  selectedReport.reportedUser?.email || selectedReport.reportedShop?.ownerEmail;
+                const targetPhone =
+                  selectedReport.reportedUser?.phone || selectedReport.reportedShop?.ownerPhone;
+                return (
+                  <div className="p-4 bg-rose-50/50 rounded-2xl border border-rose-200/80 flex flex-col justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">
+                          Đối tượng bị báo cáo
+                        </span>
+                        {selectedReport.reportedUser && (
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              selectedReport.reportedUser.isActive
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-rose-200 text-rose-800"
+                            }`}
+                          >
+                            {selectedReport.reportedUser.isActive ? "Đang hoạt động" : "Đã khóa"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-slate-900">
+                          {selectedReport.reportedShop
+                            ? selectedReport.reportedShop.name
+                            : targetName}
+                        </span>
+                        {selectedReport.reportedUser && (
+                          <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
+                            {selectedReport.reportedUser.role}
+                          </span>
+                        )}
+                      </div>
+                      {selectedReport.reportedShop && (
+                        <div className="text-[11px] text-slate-600">
+                          Chủ gian hàng: <strong>{selectedReport.reportedShop.ownerName || "---"}</strong>
+                        </div>
+                      )}
+                      <div className="text-slate-600 text-[11px]">
+                        SĐT: <span className="font-mono">{targetPhone || "---"}</span>
+                      </div>
+                      <div className="text-slate-600 text-[11px] truncate">
+                        Email: <span className="font-mono">{targetEmail || "Chưa có email"}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-rose-200/60">
+                      {targetUserId ? (
+                        <button
+                          type="button"
+                          disabled={messagingReportId === selectedReport.id}
+                          onClick={() => handleMessageUser(selectedReport, targetUserId)}
+                          className="flex-1 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>Nhắn tin</span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 italic">
+                          Không có tài khoản liên kết để chat
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openEmailComposer(targetEmail, targetName, selectedReport)
+                        }
+                        className="flex-1 px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Gửi Email</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
-            {/* Đối tượng bị báo cáo */}
-            {(selectedReport.reportedUser || selectedReport.reportedShop) && (
-              <div className="p-4 bg-rose-50/50 rounded-2xl border border-rose-200/80 space-y-2 text-xs">
-                <div className="font-bold text-rose-800 uppercase tracking-wider text-[11px]">
-                  Đối tượng bị phản ánh:
+            {/* FORM GỬI EMAIL NHANH TRONG MODAL */}
+            {emailComposerOpen && (
+              <form
+                onSubmit={handleSendReportEmail}
+                className="p-4 bg-blue-50/60 border border-blue-200 rounded-2xl space-y-3 text-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-blue-900 flex items-center gap-1.5">
+                    <Mail className="w-4 h-4 text-blue-600" />
+                    <span>Gửi Email tới {emailRecipientName}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEmailComposerOpen(false)}
+                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
-                {selectedReport.reportedUser && (
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="font-extrabold text-slate-900 text-sm">
-                        {selectedReport.reportedUser.fullName}
-                      </span>
-                      <span className="text-slate-500 ml-2 font-mono">
-                        ({selectedReport.reportedUser.phone || selectedReport.reportedUser.email})
-                      </span>
-                      <span className="text-xs text-rose-600 ml-2 font-semibold">
-                        [Vai trò: {selectedReport.reportedUser.role}]
-                      </span>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                        selectedReport.reportedUser.isActive
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-rose-100 text-rose-800"
-                      }`}
-                    >
-                      {selectedReport.reportedUser.isActive ? "Tài khoản Đang hoạt động" : "Tài khoản Đang bị khóa"}
-                    </span>
-                  </div>
-                )}
 
-                {selectedReport.reportedShop && (
-                  <div>
-                    <span className="font-bold text-slate-900">{selectedReport.reportedShop.name}</span>
-                    <span className="text-slate-500 ml-2">
-                      (Chủ gian hàng: {selectedReport.reportedShop.ownerName || "---"})
-                    </span>
-                  </div>
-                )}
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="email"
+                    required
+                    value={emailTo}
+                    onChange={(e) => setEmailTo(e.target.value)}
+                    placeholder="Email người nhận..."
+                    className="px-3 py-2 bg-white border border-blue-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={emailSubject}
+                    onChange={(e) => setEmailSubject(e.target.value)}
+                    placeholder="Tiêu đề email..."
+                    className="px-3 py-2 bg-white border border-blue-200 rounded-xl text-slate-900 outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <textarea
+                  rows={3}
+                  required
+                  value={emailMessage}
+                  onChange={(e) => setEmailMessage(e.target.value)}
+                  placeholder="Nhập nội dung cần hỏi thêm hoặc phương án giải quyết..."
+                  className="w-full px-3 py-2 bg-white border border-blue-200 rounded-xl text-slate-900 outline-none focus:border-blue-600 resize-none"
+                />
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEmailComposerOpen(false)}
+                    className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-xl font-semibold cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sendingEmail}
+                    className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {sendingEmail ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>Gửi Email ngay</span>
+                  </button>
+                </div>
+              </form>
             )}
 
             {/* Chi tiết nội dung báo cáo */}
             <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-2 text-xs">
+              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                Nội dung sự cố
+              </div>
               <div className="font-bold text-slate-900 text-sm">{selectedReport.title}</div>
               <p className="text-slate-700 leading-relaxed whitespace-pre-line bg-slate-50 p-3 rounded-xl border border-slate-100">
                 {selectedReport.reason}
@@ -641,21 +874,12 @@ export default function AdminReportsPage() {
             {/* Nút hành động trạng thái */}
             <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={messagingReportId === selectedReport.id}
-                  onClick={() => handleMessageReporter(selectedReport)}
-                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Gửi tin nhắn</span>
-                </button>
                 {selectedReport.reportedUser && selectedReport.reportedUser.isActive && (
                   <button
                     type="button"
                     disabled={isUpdating}
                     onClick={() => handleUpdateStatus("RESOLVED", true)}
-                    className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
                     <UserX className="w-3.5 h-3.5" />
                     <span>Khóa tài khoản vi phạm</span>

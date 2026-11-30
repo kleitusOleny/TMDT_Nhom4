@@ -377,14 +377,20 @@ export async function POST(req: NextRequest) {
       }
       const report = await prisma.report.findUnique({
         where: { id: rId },
+        include: {
+          reportedShop: { select: { ownerId: true } },
+        },
       });
       if (!report) {
         return NextResponse.json({ success: false, message: "Không tìm thấy đơn khiếu nại" }, { status: 404 });
       }
 
+      const shopOwnerId = report.reportedShop?.ownerId ?? null;
       const isAdminOrStaff = user.role === Role.ADMIN || user.role === Role.STAFF;
       const isInvolvedUser =
-        user.id === report.reporterId || user.id === report.reportedUserId;
+        user.id === report.reporterId ||
+        user.id === report.reportedUserId ||
+        (shopOwnerId !== null && user.id === shopOwnerId);
 
       if (!isAdminOrStaff && !isInvolvedUser) {
         return NextResponse.json(
@@ -395,7 +401,12 @@ export async function POST(req: NextRequest) {
 
       let peerId = Number(targetUserId);
       if (isAdminOrStaff) {
-        if (!peerId || (peerId !== report.reporterId && peerId !== report.reportedUserId)) {
+        const validTargets = [
+          report.reporterId,
+          report.reportedUserId,
+          shopOwnerId,
+        ].filter((id): id is number => id !== null && id !== undefined);
+        if (!peerId || !validTargets.includes(peerId)) {
           peerId = report.reporterId;
         }
       } else {

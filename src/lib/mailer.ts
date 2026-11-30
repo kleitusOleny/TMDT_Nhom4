@@ -224,6 +224,77 @@ async function sendCredentialEmail({
   }
 }
 
+interface SendReportNoticeOptions {
+  toEmail: string;
+  recipientName?: string;
+  reportId: number;
+  reportTitle: string;
+  subject: string;
+  message: string;
+}
+
+export async function sendReportNoticeEmail({
+  toEmail,
+  recipientName,
+  reportId,
+  reportTitle,
+  subject,
+  message,
+}: SendReportNoticeOptions): Promise<boolean> {
+  const greeting = recipientName
+    ? `Xin chào <strong>${recipientName}</strong>,`
+    : "Xin chào Quý khách,";
+  const safeMessage = message.replace(/\n/g, "<br/>");
+
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html lang="vi">
+    <head><meta charset="UTF-8" /></head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#f8fafc; padding:20px; color:#1e293b;">
+      <div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:16px; border:1px solid #e2e8f0; overflow:hidden;">
+        <div style="background:linear-gradient(135deg,#2563eb,#1d4ed8); padding:24px; color:#ffffff;">
+          <div style="font-size:20px; font-weight:800;">CleanMate • Trung tâm Hỗ trợ &amp; Xử lý Báo cáo</div>
+          <div style="font-size:12px; opacity:0.9; margin-top:4px;">Mã báo cáo #${reportId} — ${reportTitle}</div>
+        </div>
+        <div style="padding:24px;">
+          <p style="font-size:14px; margin:0 0 12px;">${greeting}</p>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px; font-size:14px; line-height:1.6; color:#334155;">
+            ${safeMessage}
+          </div>
+          <p style="font-size:12px; color:#64748b; margin-top:20px;">
+            Bạn có thể phản hồi trực tiếp qua mục Tin nhắn trên hệ thống CleanMate hoặc trả lời email này để được hỗ trợ thêm.
+          </p>
+        </div>
+        <div style="background:#f8fafc; padding:14px 24px; text-align:center; font-size:12px; color:#94a3b8; border-top:1px solid #f1f5f9;">
+          © 2026 CleanMate Corporation • Hotline: 1900 6868
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const senderEmail = process.env.EMAIL_USER || process.env.GMAIL_USER;
+  const senderPass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
+
+  if (!senderEmail || !senderPass) {
+    console.log(`[CleanMate Report Email Mock] To: ${toEmail} | Subject: ${subject}`);
+    return false;
+  }
+
+  try {
+    await transporter.sendMail({
+      from: `"CleanMate Support" <${senderEmail}>`,
+      to: toEmail,
+      subject,
+      html: htmlContent,
+    });
+    return true;
+  } catch (err) {
+    console.error("[CleanMate Mailer] Lỗi gửi email báo cáo:", err);
+    return false;
+  }
+}
+
 export async function sendProviderAccountEmail({
   toEmail,
   companyName,

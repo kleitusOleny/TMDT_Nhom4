@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
             rating: true,
             totalReviews: true,
             owner: {
-              select: { id: true, fullName: true, phone: true },
+              select: { id: true, fullName: true, phone: true, email: true },
             },
           },
         },
@@ -166,8 +166,10 @@ export async function GET(req: NextRequest) {
               id: r.reportedShop.id,
               name: r.reportedShop.name,
               rating: r.reportedShop.rating,
+              ownerId: r.reportedShop.owner?.id,
               ownerName: r.reportedShop.owner?.fullName,
               ownerPhone: r.reportedShop.owner?.phone,
+              ownerEmail: r.reportedShop.owner?.email,
             }
           : null,
       };
