@@ -112,28 +112,6 @@ export async function analyzeReviewSentiment(
     });
   }
 
-  // Khía cạnh Thời gian
-  if (
-    lower.includes("giờ") ||
-    lower.includes("trễ") ||
-    lower.includes("muộn") ||
-    lower.includes("nhanh") ||
-    lower.includes("đúng hẹn") ||
-    lower.includes("sớm")
-  ) {
-    const isNeg =
-      lower.includes("trễ") ||
-      lower.includes("muộn") ||
-      lower.includes("chậm") ||
-      lower.includes("hủy");
-    results.push({
-      aspect: "Thời gian",
-      sentiment: isNeg ? "NEGATIVE" : "POSITIVE",
-      confidence: 0.84,
-      highlightText: text,
-    });
-  }
-
   if (results.length === 0) {
     results.push({
       aspect: "Chất lượng",

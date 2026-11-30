@@ -18,16 +18,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 1. Danh sách 12 nhãn tương ứng 4 khía cạnh và 3 trạng thái cảm xúc
+# 1. Danh sách 9 nhãn tương ứng 3 khía cạnh (Chất lượng, Nhân sự, Giá cả) và 3 trạng thái cảm xúc
 LABEL_COLS = [
     "Chất lượng_Tích cực", "Chất lượng_Tiêu cực", "Chất lượng_Trung tính",
     "Nhân sự_Tích cực", "Nhân sự_Tiêu cực", "Nhân sự_Trung tính",
     "Giá cả_Tích cực", "Giá cả_Tiêu cực", "Giá cả_Trung tính",
-    "Thời gian_Tích cực", "Thời gian_Tiêu cực", "Thời gian_Trung tính"
 ]
 
 class CleanMatePhoBERT(nn.Module):
-    def __init__(self, phobert_model, num_labels=12):
+    def __init__(self, phobert_model, num_labels=9):
         super(CleanMatePhoBERT, self).__init__()
         self.phobert = phobert_model
         self.dropout = nn.Dropout(0.3)
@@ -58,7 +57,7 @@ def get_or_load_model():
     if model is not None and tokenizer is not None:
         return model, tokenizer
 
-    MODEL_NAME = "vinai/phobert-base-v2"
+    MODEL_NAME = "vinai/phobert-base"
 
     possible_paths = [
         os.path.abspath("cleanmate_phobert_v1.pth"),
