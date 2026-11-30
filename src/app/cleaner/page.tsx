@@ -634,11 +634,6 @@ export default function CleanerPortalPage() {
               )}
             </button>
 
-            <div className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 select-none">
-              <Users className="w-4 h-4 text-slate-300" />
-              <span>Nhân viên nội bộ</span>
-            </div>
-
             <button
               type="button"
               onClick={() => {
