@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { formatDateVN } from "@/src/lib/date-utils";
 import {
   Trash2,
   Calendar,
@@ -209,7 +210,7 @@ export default function CartPage() {
                         <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
                           <Calendar className="w-4 h-4 text-blue-500" />
                           <span>
-                            Ngày hẹn: <strong>{item.scheduledDate || "Chưa ấn định"}</strong>
+                            Ngày hẹn: <strong>{item.scheduledDate ? formatDateVN(item.scheduledDate) : "Chưa ấn định"}</strong>
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-600">

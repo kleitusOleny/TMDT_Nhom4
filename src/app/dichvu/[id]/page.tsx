@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatDateVN } from "@/src/lib/date-utils";
+import { formatDateVN, formatDateTimeVN } from "@/src/lib/date-utils";
 import Header from "@/src/components/Header";
 import {
   Star,
@@ -633,11 +633,7 @@ function DichVuContent({ serviceId }: { serviceId: string }) {
                                   ))}
                                 </div>
                                 <span className="text-[11px] text-slate-400">
-                                  {new Date(rev.createdAt).toLocaleDateString("vi-VN", {
-                                    year: "numeric",
-                                    month: "short",
-                                    day: "numeric",
-                                  })}
+                                  {formatDateVN(rev.createdAt)}
                                 </span>
                               </div>
                             </div>
@@ -770,13 +766,7 @@ function DichVuContent({ serviceId }: { serviceId: string }) {
                                 )}
                               </div>
                               <span className="text-[11px] text-slate-400">
-                                {new Date(cmt.createdAt).toLocaleDateString("vi-VN", {
-                                  year: "numeric",
-                                  month: "short",
-                                  day: "numeric",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
+                                {formatDateTimeVN(cmt.createdAt)}
                               </span>
                             </div>
                           </div>
@@ -823,12 +813,7 @@ function DichVuContent({ serviceId }: { serviceId: string }) {
                                     </span>
                                   )}
                                   <span className="text-[10px] text-slate-400 ml-auto">
-                                    {new Date(rep.createdAt).toLocaleDateString("vi-VN", {
-                                      day: "numeric",
-                                      month: "short",
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })}
+                                    {formatDateTimeVN(rep.createdAt)}
                                   </span>
                                 </div>
                                 <p className="text-xs text-slate-700 pl-5 leading-relaxed">{rep.content}</p>

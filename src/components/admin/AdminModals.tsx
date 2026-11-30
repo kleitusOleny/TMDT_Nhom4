@@ -102,7 +102,7 @@ export function BookingDetailModal({
             <div className="flex justify-between pt-1">
               <span className="text-slate-500">Thời gian hẹn:</span>
               <span className="font-semibold text-slate-800">
-                {booking.bookingDate} ({booking.bookingTime})
+                {formatDateVN(booking.bookingDate)} ({booking.bookingTime})
               </span>
             </div>
             {booking.note && (
@@ -490,7 +490,7 @@ export function UserDetailModal({
                 </span>
               </div>
               <p className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
-                <span>{userData?.email || "Chưa có email"} • {userData?.phone || "Chưa có SĐT"} • Tham gia {userData?.joinedDate}</span>
+                <span>{userData?.email || "Chưa có email"} • {userData?.phone || "Chưa có SĐT"} • Tham gia {formatDateVN(userData?.joinedDate)}</span>
                 {userData?.shop && (
                   <span className="font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200 inline-flex items-center gap-1">
                     <Building2 className="w-3 h-3 text-blue-600" />

@@ -5,6 +5,7 @@ import { useAdmin } from "../layout";
 import { UserRecord } from "@/src/lib/admin-data";
 import { UserFormModal, UserDetailModal } from "@/src/components/admin/AdminModals";
 import { Plus, Search, Edit, Trash2, Ban, Check, ShieldAlert, ArrowUpDown, ArrowUp, ArrowDown, Eye } from "lucide-react";
+import { formatDateVN } from "@/src/lib/date-utils";
 
 export default function AdminUsersPage() {
   const { showToast, shopsList } = useAdmin();
@@ -362,7 +363,7 @@ export default function AdminUsersPage() {
                     {user.status === "ACTIVE" ? "Hoạt động" : "Bị khóa"}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-slate-500">{user.joinedDate}</td>
+                <td className="px-6 py-4 text-slate-500">{formatDateVN(user.joinedDate)}</td>
                 <td className="px-6 py-4 text-right">
                   <div className="flex items-center justify-end gap-1.5">
                     <button

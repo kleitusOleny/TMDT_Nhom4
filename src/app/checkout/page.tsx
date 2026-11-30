@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Header from "@/src/components/Header";
 import Footer from "@/src/components/Footer";
+import { formatDateVN } from "@/src/lib/date-utils";
 import {
   MapPin,
   Calendar,
@@ -1123,7 +1124,7 @@ export default function CheckoutPage() {
                 </div>
                 <div className="flex justify-between">
                   <span>Thời gian thực hiện</span>
-                  <span className="font-semibold text-slate-900">{scheduledDate} ({scheduledTime})</span>
+                  <span className="font-semibold text-slate-900">{formatDateVN(scheduledDate)} ({scheduledTime})</span>
                 </div>
               </div>
 

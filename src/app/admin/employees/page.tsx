@@ -25,7 +25,7 @@ import {
   MessageSquare,
   MapPin,
 } from "lucide-react";
-import { formatDateTimeVN } from "@/src/lib/date-utils";
+import { formatDateVN, formatDateTimeVN } from "@/src/lib/date-utils";
 
 interface EmployeeBookingDetail {
   id: number;
@@ -580,7 +580,7 @@ export default function CompanyEmployeesPage() {
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-500">{emp.createdAt}</td>
+                    <td className="py-3.5 px-4 text-slate-500">{formatDateVN(emp.createdAt)}</td>
                     <td className="py-3.5 px-6 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
