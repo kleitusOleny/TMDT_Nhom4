@@ -99,6 +99,7 @@ export default function AdminFinancePage() {
 
   const [adminShopFilter, setAdminShopFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [summary, setSummary] = useState<FinanceSummary>({
     totalGrossRevenue: 0,
     platformCommission: 0,
@@ -137,6 +138,7 @@ export default function AdminFinancePage() {
   const fetchFinance = useCallback(async () => {
     try {
       setLoading(true);
+      setErrorMsg(null);
       const params = new URLSearchParams();
       if (isSellerMode && selectedSellerId) {
         params.set("shopId", String(selectedSellerId));
@@ -144,16 +146,21 @@ export default function AdminFinancePage() {
         params.set("shopId", adminShopFilter);
       }
 
-      const res = await fetch(`/api/admin/finance?${params.toString()}`);
+      const res = await fetch(`/api/admin/finance?${params.toString()}`, {
+        cache: "no-store",
+      });
       const json = await res.json();
       if (json.success) {
         setSummary(json.summary);
         setShopBreakdown(json.shopBreakdown || []);
         setWithdrawals(json.withdrawals || []);
         setSettlements(json.settlements || []);
+      } else {
+        setErrorMsg(json.message || "Không thể tải dữ liệu tài chính");
       }
     } catch (e) {
       console.error("Lỗi tải dữ liệu tài chính:", e);
+      setErrorMsg("Lỗi kết nối máy chủ khi tải dữ liệu tài chính");
     } finally {
       setLoading(false);
     }
@@ -248,6 +255,11 @@ export default function AdminFinancePage() {
 
   return (
     <div className="space-y-6">
+      {errorMsg && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-semibold text-rose-700">
+          {errorMsg}
+        </div>
+      )}
       {/* 1. HEADER & BỘ LỌC */}
       {!isSellerMode && (
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
