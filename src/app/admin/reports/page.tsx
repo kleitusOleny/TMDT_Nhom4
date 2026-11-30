@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useAdmin } from "../layout";
 import {
   AlertTriangle,
@@ -19,6 +20,7 @@ import {
   UserX,
   Building2,
   ShieldAlert,
+  MessageSquare,
 } from "lucide-react";
 import { formatDateTimeVN } from "@/src/lib/date-utils";
 
@@ -61,7 +63,34 @@ export interface ReportAdminItem {
 }
 
 export default function AdminReportsPage() {
+  const router = useRouter();
   const { showToast } = useAdmin();
+  const [messagingReportId, setMessagingReportId] = useState<number | null>(null);
+
+  const handleMessageReporter = async (report: ReportAdminItem) => {
+    try {
+      setMessagingReportId(report.id);
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "REPORT",
+          reportId: report.id,
+          targetUserId: report.reporter.id,
+        }),
+      });
+      const json = await res.json();
+      if (json.success && json.conversationId) {
+        router.push(`/admin/chat?c=${json.conversationId}`);
+      } else {
+        alert(json.message || "Không thể mở cuộc trò chuyện");
+      }
+    } catch {
+      alert("Lỗi kết nối máy chủ");
+    } finally {
+      setMessagingReportId(null);
+    }
+  };
 
   const [reportsList, setReportsList] = useState<ReportAdminItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -421,8 +450,17 @@ export default function AdminReportsPage() {
                     </td>
 
                     {/* Nút hành động */}
-                    <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={messagingReportId === item.id}
+                          onClick={() => handleMessageReporter(item)}
+                          title="Gửi tin nhắn cho người báo cáo"
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition cursor-pointer disabled:opacity-50"
+                        >
+                          <MessageSquare className="w-4 h-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleOpenDetail(item)}
@@ -602,7 +640,16 @@ export default function AdminReportsPage() {
 
             {/* Nút hành động trạng thái */}
             <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={messagingReportId === selectedReport.id}
+                  onClick={() => handleMessageReporter(selectedReport)}
+                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Gửi tin nhắn</span>
+                </button>
                 {selectedReport.reportedUser && selectedReport.reportedUser.isActive && (
                   <button
                     type="button"
