@@ -89,6 +89,50 @@ export async function POST(req: NextRequest) {
       rawGrandTotal += unitP * qty;
     }
 
+    // Kiểm tra nhân viên được khách hàng chọn & kiểm tra trùng lịch trước khi tạo đơn
+    let requestedCleaner: { id: number; shopId: number | null; fullName: string | null } | null = null;
+    if (cleanerId !== undefined && cleanerId !== null && cleanerId !== "") {
+      const parsedCleanerId = Number(cleanerId);
+      if (!isNaN(parsedCleanerId) && parsedCleanerId > 0) {
+        requestedCleaner = await prisma.user.findUnique({
+          where: { id: parsedCleanerId },
+          select: { id: true, shopId: true, fullName: true },
+        });
+
+        if (requestedCleaner) {
+          for (const item of items) {
+            const targetDate = item.scheduledDate ? new Date(item.scheduledDate) : new Date();
+            const twoHoursBefore = new Date(targetDate.getTime() - 2 * 60 * 60 * 1000 + 1);
+            const twoHoursAfter = new Date(targetDate.getTime() + 2 * 60 * 60 * 1000 - 1);
+
+            const conflictBooking = await prisma.booking.findFirst({
+              where: {
+                cleanerId: requestedCleaner.id,
+                status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS] },
+                scheduledDate: {
+                  gte: twoHoursBefore,
+                  lte: twoHoursAfter,
+                },
+              },
+              select: { id: true, bookingCode: true, scheduledDate: true },
+            });
+
+            if (conflictBooking) {
+              return NextResponse.json(
+                {
+                  success: false,
+                  message: `Nhân viên ${
+                    requestedCleaner.fullName || ""
+                  } đã có lịch đặt vào khung giờ này. Vui lòng chọn nhân viên khác, đổi khung giờ hoặc để công ty tự phân phối.`,
+                },
+                { status: 409 }
+              );
+            }
+          }
+        }
+      }
+    }
+
     // Kiểm tra & áp dụng giảm giá Voucher nếu có
     let totalDiscount = 0;
     let appliedPromotion = null;
@@ -122,18 +166,6 @@ export async function POST(req: NextRequest) {
         await prisma.promotion.update({
           where: { id: p.id },
           data: { usedCount: { increment: 1 } },
-        });
-      }
-    }
-
-    // Kiểm tra nhân viên được khách hàng chọn (nếu có)
-    let requestedCleaner: { id: number; shopId: number | null; fullName: string | null } | null = null;
-    if (cleanerId !== undefined && cleanerId !== null && cleanerId !== "") {
-      const parsedCleanerId = Number(cleanerId);
-      if (!isNaN(parsedCleanerId) && parsedCleanerId > 0) {
-        requestedCleaner = await prisma.user.findUnique({
-          where: { id: parsedCleanerId },
-          select: { id: true, shopId: true, fullName: true },
         });
       }
     }

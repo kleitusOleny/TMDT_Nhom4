@@ -928,13 +928,34 @@ export default function CheckoutPage() {
                       onChange={(e) => setScheduledTime(e.target.value)}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition cursor-pointer"
                     >
-                      <option value="08:00">08:00 Sáng</option>
-                      <option value="09:00">09:00 Sáng</option>
-                      <option value="10:00">10:00 Sáng</option>
-                      <option value="13:30">13:30 Chiều</option>
-                      <option value="14:30">14:30 Chiều</option>
-                      <option value="16:00">16:00 Chiều</option>
-                      <option value="18:00">18:00 Tối</option>
+                      {[
+                        { val: "08:00", label: "08:00 Sáng" },
+                        { val: "09:00", label: "09:00 Sáng" },
+                        { val: "10:00", label: "10:00 Sáng" },
+                        { val: "13:30", label: "13:30 Chiều" },
+                        { val: "14:30", label: "14:30 Chiều" },
+                        { val: "16:00", label: "16:00 Chiều" },
+                        { val: "18:00", label: "18:00 Tối" },
+                      ].map((slot) => {
+                        const selectedCleaner = selectedCleanerId
+                          ? availableCleaners.find((c) => c.id === selectedCleanerId)
+                          : null;
+                        const [sh, sm] = slot.val.split(":").map(Number);
+                        const slotMins = sh * 60 + sm;
+                        const isSlotBusy = selectedCleaner
+                          ? selectedCleaner.busySlots.some((bs) => {
+                              const [bh, bm] = bs.split(":").map(Number);
+                              return Math.abs(bh * 60 + bm - slotMins) < 120;
+                            })
+                          : false;
+
+                        return (
+                          <option key={slot.val} value={slot.val} disabled={isSlotBusy}>
+                            {slot.label}
+                            {isSlotBusy ? " (Đã có người đặt - Không thể chọn)" : ""}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                 </div>
@@ -1026,7 +1047,7 @@ export default function CheckoutPage() {
                             <div className="mt-1">
                               {cl.isBusyAtTime ? (
                                 <span className="inline-block px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[10px] font-semibold">
-                                  Bận khung giờ {scheduledTime}
+                                  Đã có người đặt ({scheduledTime}) - Không thể chọn
                                 </span>
                               ) : (
                                 <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
